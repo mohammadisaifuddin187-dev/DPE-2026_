@@ -55,5 +55,19 @@ class RechnerTest {
         assertEquals("PH-0001", k.haushalt());
         assertEquals("TP-M", k.produkt());
     }
-}
 
+    @Test
+    void esperSprungNurBeiTrue() {
+        assertTrue(ProzesslogikService.esperSprung(java.util.Map.of("verbrauchssprung", true)));
+        assertFalse(ProzesslogikService.esperSprung(java.util.Map.of("verbrauchssprung", false)));
+        assertFalse(ProzesslogikService.esperSprung(java.util.Map.of()));
+    }
+
+    @Test
+    void nachEsperSprungGiltBeobachteterVerbrauch() {
+        var sprung = java.util.Map.<String, Object>of("verbrauchssprung", true, "beobachteterVerbrauchProTag", 12.0);
+        assertEquals(12.0, ProzesslogikService.verbrauchFuerReichweite(sprung, 4));
+        assertEquals(4.0, ProzesslogikService.verbrauchFuerReichweite(java.util.Map.of("beobachteterVerbrauchProTag", 12.0), 4));
+        assertEquals(4.0, ProzesslogikService.verbrauchFuerReichweite(java.util.Map.of("verbrauchssprung", true), 4));
+    }
+}
