@@ -7,7 +7,7 @@
     prozesslogik      - Worker der Prozesslogik (T2-07, T2-08, T2-10)
     integration       - Bestellung in die ActiveMQ-Queue (Amar, T2-14)
     persistenz        - Datenmodell und App-Simulation POST /bestand (Erion, T2-03, T2-04)
-  Geplant (noch leer): eventing (Amar, T2-18)
+    eventing          - Esper, Verbrauchssprung erkennen (Mohammed, T2-18)
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -23,5 +23,6 @@
     <module>prozesslogik</module>
     <module>integration</module>
     <module>persistenz</module>
+    <module>eventing</module>
   </modules>
 </project>
