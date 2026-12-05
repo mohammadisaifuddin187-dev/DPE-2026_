@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Verantwortlich: Mohammed (T2-34) -->
+<!-- Team 2: Fristen als Regel statt fest im Modell (Projekthandbuch 5.6 "Regeln bleiben veränderbar", Schwäche S10).
+     Alle Werte sind Projektannahmen. Prof. Stiehl gibt keine Zahlen vor. Sie werden im Integrationskreis bestätigt.
+     Ausgabe "frist" ist eine ISO-8601-Dauer und kann direkt als timeDuration an einem Timer stehen, z. B. ${frist}. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_T2_Fristen" name="Fristen" namespace="http://thi.de/dpe/team2" exporter="Team 2 Materialversorgung" exporterVersion="1.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.22.0">
+  <decision id="Fristen" name="Frist bestimmen" camunda:historyTimeToLive="P180D">
+    <informationRequirement id="IR_Fristart">
+      <requiredInput href="#ID_Fristart" />
+    </informationRequirement>
+    <authorityRequirement id="AR_Handbuch">
+      <requiredAuthority href="#KS_Handbuch" />
+    </authorityRequirement>
+    <authorityRequirement id="AR_Annahme">
+      <requiredAuthority href="#KS_Annahme" />
+    </authorityRequirement>
+    <decisionTable id="DT_Fristen" hitPolicy="UNIQUE">
+      <input id="Input_Fristart" label="Fristart">
+        <inputExpression id="InputExpression_Fristart" typeRef="string">
+          <text>fristArt</text>
+        </inputExpression>
+        <inputValues id="InputValues_Fristart">
+          <text>"KUNDENANTWORT","LIEFERANTENANTWORT","VERSAND","LIEFERBESTAETIGUNG","KLAERUNG"</text>
+        </inputValues>
+      </input>
+      <output id="Output_Frist" label="Frist (ISO 8601)" name="frist" typeRef="string" />
+      <output id="Output_Beschreibung" label="Beschreibung" name="fristBeschreibung" typeRef="string" />
+      <output id="Output_Quelle" label="Quelle" name="fristQuelle" typeRef="string" />
+      <rule id="Rule_Kundenantwort">
+        <description>T2_Kundenentscheidung, Timer "Antwortfrist abgelaufen" an "Kundenentscheidung empfangen"</description>
+        <inputEntry id="InputEntry_1">
+          <text>"KUNDENANTWORT"</text>
+        </inputEntry>
+        <outputEntry id="OutputEntry_1_1">
+          <text>"P3D"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_1_2">
+          <text>"Antwortfrist Kundenentscheidung"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_1_3">
+          <text>"Projektannahme"</text>
+        </outputEntry>
+      </rule>
+      <rule id="Rule_Lieferantenantwort">
+        <description>T2_Bestellabwicklung, Timer "Antwortfrist abgelaufen" an "Bestellantwort empfangen"</description>
+        <inputEntry id="InputEntry_2">
+          <text>"LIEFERANTENANTWORT"</text>
+        </inputEntry>
+        <outputEntry id="OutputEntry_2_1">
+          <text>"P1D"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_2_2">
+          <text>"Antwortfrist Lieferant auf die Bestellung"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_2_3">
+          <text>"Projektannahme"</text>
+        </outputEntry>
+      </rule>
+      <rule id="Rule_Versand">
+        <description>T2_Lieferpruefung, Timer "Versandfrist abgelaufen" an "Versandmeldung empfangen"</description>
+        <inputEntry id="InputEntry_3">
+          <text>"VERSAND"</text>
+        </inputEntry>
+        <outputEntry id="OutputEntry_3_1">
+          <text>"P5D"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_3_2">
+          <text>"Versandfrist Lieferant"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_3_3">
+          <text>"Projektannahme"</text>
+        </outputEntry>
+      </rule>
+      <rule id="Rule_Lieferbestaetigung">
+        <description>T2_Lieferpruefung, Timer "Bestätigungsfrist abgelaufen" an "Lieferbestätigung empfangen"</description>
+        <inputEntry id="InputEntry_4">
+          <text>"LIEFERBESTAETIGUNG"</text>
+        </inputEntry>
+        <outputEntry id="OutputEntry_4_1">
+          <text>"P3D"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_4_2">
+          <text>"Bestätigungsfrist Pflegeperson nach der Lieferung"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_4_3">
+          <text>"Projektannahme"</text>
+        </outputEntry>
+      </rule>
+      <rule id="Rule_Klaerung">
+        <description>T2_Lieferpruefung, Timer "Klärungsfrist abgelaufen" an "Klärungsergebnis empfangen"</description>
+        <inputEntry id="InputEntry_5">
+          <text>"KLAERUNG"</text>
+        </inputEntry>
+        <outputEntry id="OutputEntry_5_1">
+          <text>"P7D"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_5_2">
+          <text>"Sicherheitsfrist für das Klärungsergebnis von Team 3"</text>
+        </outputEntry>
+        <outputEntry id="OutputEntry_5_3">
+          <text>"Projektannahme"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <inputData id="ID_Fristart" name="Fristart" />
+  <knowledgeSource id="KS_Handbuch" name="Projekthandbuch 5.6: Regeln bleiben veränderbar" />
+  <knowledgeSource id="KS_Annahme" name="Projektannahme, im Integrationskreis bestätigen" />
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="DMNDiagram_Fristen">
+      <dmndi:DMNShape id="DMNShape_Fristen" dmnElementRef="Fristen">
+        <dc:Bounds height="80" width="180" x="300" y="80" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DMNShape_ID_Fristart" dmnElementRef="ID_Fristart">
+        <dc:Bounds height="45" width="125" x="327" y="260" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DMNShape_KS_Handbuch" dmnElementRef="KS_Handbuch">
+        <dc:Bounds height="63" width="160" x="40" y="88" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DMNShape_KS_Annahme" dmnElementRef="KS_Annahme">
+        <dc:Bounds height="63" width="160" x="580" y="88" />
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="DMNEdge_IR_Fristart" dmnElementRef="IR_Fristart">
+        <di:waypoint x="390" y="260" />
+        <di:waypoint x="390" y="160" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="DMNEdge_AR_Handbuch" dmnElementRef="AR_Handbuch">
+        <di:waypoint x="200" y="120" />
+        <di:waypoint x="300" y="120" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="DMNEdge_AR_Annahme" dmnElementRef="AR_Annahme">
+        <di:waypoint x="580" y="120" />
+        <di:waypoint x="480" y="120" />
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

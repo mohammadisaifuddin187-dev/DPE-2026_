@@ -8,6 +8,7 @@
 |---|---|---|---|
 | `T2_Nachversorgungsbedarf.dmn` | `Nachversorgungsbedarf` | Regelaufgabe „Nachversorgungsbedarf feststellen“ (`T2_Materialversorgung`, Bedarfsermittlung) | UNIQUE |
 | `T2_Berechtigungsregel.dmn` | `Berechtigungsregel` | Regelaufgabe „Berechtigungsregel anwenden“ (`T2_Bestellfreigabe`) | FIRST |
+| `T2_Fristen.dmn` (Mohammed, T2-34) | `Fristen` | noch nicht eingebaut, Einbau ins BPMN macht Saifudin (siehe [3. Fristen](#3-fristen)) | UNIQUE |
 
 ## Wie die Engine die Tabellen aufruft
 
@@ -68,6 +69,47 @@ Fehlt eine Eingabe, greift keine Regel. Der Prozess bleibt dann mit einem Incide
 
 `freigabeBegruendung` geht als Anlass an die Prüfstelle (Formular „Grenzfall prüfen“) bzw. als Begründung an die Kundenentscheidung.
 
+## 3. Fristen
+
+> Verantwortlich: Mohammed (T2-34, #49). Stand: 05.12.2026.
+
+**Frage:** Wie lange wartet der Prozess auf eine Antwort, bevor er nachfasst oder abbricht?
+
+**Warum eine Tabelle:** Projekthandbuch 5.6 („Regeln bleiben veränderbar“) nennt Fristen ausdrücklich. Bisher standen sie fest an den Timern im Modell (Schwäche S10). Mit der Tabelle ändert man eine Frist und deployt neu, ohne das BPMN anzufassen.
+
+**Eingabe:** `fristArt` (Text). **Ausgaben:** `frist` (ISO-8601-Dauer, z. B. `P3D`), `fristBeschreibung`, `fristQuelle`.
+
+| # | fristArt | frist | Timer im Modell | Quelle |
+|---|---|---|---|---|
+| 1 | `KUNDENANTWORT` | P3D | `T2_Kundenentscheidung`, `B_Frist` an „Kundenentscheidung empfangen“ | Projektannahme |
+| 2 | `LIEFERANTENANTWORT` | P1D | `T2_Bestellabwicklung`, `B_Frist` an „Bestellantwort empfangen“ | Projektannahme |
+| 3 | `VERSAND` | P5D | `T2_Lieferpruefung`, `B_Versand` an „Versandmeldung empfangen“ | Projektannahme |
+| 4 | `LIEFERBESTAETIGUNG` | P3D | `T2_Lieferpruefung`, `B_Bestaetigung` an „Lieferbestätigung empfangen“ | Projektannahme |
+| 5 | `KLAERUNG` | P7D | `T2_Lieferpruefung`, `B_Klaerung` an „Klärungsergebnis empfangen“ | Projektannahme |
+
+Unbekannte oder fehlende `fristArt`: Keine Regel greift. Der Prozess bekommt dann einen Incident und rechnet nicht mit einer erfundenen Frist.
+
+**Quelle der Werte:** Prof. Stiehl gibt keine Zahlen vor (Teamauftrag 2 spricht nur von „definierter Frist“). Alle Werte sind die bisherigen Projektannahmen aus dem Modell und sollen im Integrationskreis bestätigt werden, vor allem mit Team 3, das Fristen und Nachfassen verantwortet (T2-009).
+
+**Nicht in der Tabelle:** der zyklische Timer-Start `R/P10D`. Die Engine wertet einen Timer-Start beim Deploy aus, also gibt es noch keine Prozessvariable, aus der er die Frist lesen könnte. Das hängt mit S1 (Timer je Versorgungsprofil, T2-30) zusammen.
+
+**Einbau ins BPMN (Saifudin, Generator):** je Teilprozess eine Regelaufgabe vor dem Warten, wie bei den anderen Tabellen:
+
+```xml
+<bpmn:businessRuleTask id="T_Frist" name="Antwortfrist bestimmen"
+    camunda:decisionRef="Fristen" camunda:decisionRefBinding="latest"
+    camunda:mapDecisionResult="singleResult" camunda:resultVariable="fristErgebnis">
+  <!-- fristArt setzen, z. B. per camunda:inputParameter name="fristArt" = KUNDENANTWORT -->
+  <!-- End-Listener: ${execution.setVariable('antwortfrist', fristErgebnis.frist)} -->
+</bpmn:businessRuleTask>
+...
+<bpmn:timerEventDefinition><bpmn:timeDuration>${antwortfrist}</bpmn:timeDuration></bpmn:timerEventDefinition>
+```
+
+Der Test `timerLiestFristAusDerTabelle` zeigt genau dieses Muster in der Engine: Der Timer läuft drei Tage nach dem Start ab und endet in „Frist abgelaufen“.
+
+**Offene Frage für den Einbau:** Die Kundenentscheidung ist ein gemeinsamer Baustein für Team 1 und 3. Brauchen die eine andere Antwortfrist, bekommt die Tabelle eine zweite Eingabe (z. B. `team` oder `handlungsart`). Klären im Integrationskreis.
+
 ## Zusammenspiel BPMN und DMN
 
 | Regelaufgabe im BPMN | Entscheidung (DMN) | Gateway danach | Ausgänge ↔ Ergebnis der Tabelle |
@@ -82,12 +124,12 @@ Die Regelaufgabe und die Entscheidung heißen gleich, und jedes Ergebnis der Tab
 1. **Verbrauchssprung: Prüfstelle oder direkt Kunde?** Der Teamauftrag sagt beides: Die Prüfstelle bearbeitet „ungewöhnlichen Verbrauch“, die Ausnahmetabelle sagt „Entscheidung einholen“. Die Tabelle schickt ihn an die Prüfstelle. Weil die Prüfstelle nur „Kundenfreigabe einholen“ oder „nicht zulässig“ kann (T2-006), entscheidet der Kunde trotzdem immer mit. Die README sagte bisher „→ Kundenfreigabe“ und ist jetzt angepasst.
 2. **Nur ein Grund:** Bei mehreren Abweichungen (z. B. Preis und Lieferant) steht nur der erste in `freigabeBegruendung`. Wenn der Kunde alle sehen soll, braucht es eine zweite Tabelle mit Hit Policy COLLECT.
 3. **Gemeinsame Berechtigungsregel für Team 1 und 3 (T2-09):** Die Tabelle ist auf Bestellungen zugeschnitten (Preis, Produkt, Lieferant, Menge). Der Teamauftrag (2.2) verlangt aber, dass die Funktion „nicht ausschließlich auf Bestellungen zugeschnitten“ ist. Für Team 1 und 3 braucht es eine allgemeinere Fassung (z. B. Eingaben `handlungsart`, `betrag`, `grenze`). Das sollte in den Integrationskreis.
-4. **DMN „Fristen“** (S10) gibt es noch nicht. Die Fristen stehen weiter fest im Modell.
+4. **DMN „Fristen“** (S10): Die Tabelle `T2_Fristen.dmn` gibt es seit 05.12.2026 (T2-34). Bis zum Einbau ins BPMN stehen die Fristen weiter fest im Modell. Ein Test prüft, dass Modell und Tabelle dieselben Werte haben.
 5. Die Werte (Mindestbestand, Preisgrenze, Lieferzeit) kommen aus dem Versorgungsprofil in der Datenbank (T2-03) und sind damit je Haushalt konfigurierbar. Die Tabellen enthalten keine festen Zahlen.
 
 ## Test
 
-`werkzeuge/dmn-test/` deployt alle 5 BPMN- und beide DMN-Dateien in eine Camunda-7.22-Engine im Speicher (H2) und prüft:
+`werkzeuge/dmn-test/` deployt alle 5 BPMN- und alle 3 DMN-Dateien in eine Camunda-7.22-Engine im Speicher (H2) und prüft:
 
 - beide Tabellen mit Beispielwerten (inkl. Grenzwerte; fehlende Daten ergeben nie AUTOMATISCH),
 - im Prozess: Bestand reicht → Ende „Bestand ausreichend“; Vorschlag ohne Abweichung → weiter zur Bestellabwicklung; Preis zu hoch → Kundenentscheidung; Verbrauchssprung → Benutzeraufgabe „Grenzfall prüfen“ mit Begründung.
@@ -97,4 +139,6 @@ cd werkzeuge/dmn-test
 mvn test
 ```
 
-Ergebnis am 24.11.2026: 6 von 6 Tests grün. Der Deploy auf der echten CIB-seven-Engine des Teams steht noch aus.
+Ergebnis am 24.11.2026: 6 von 6 Tests grün.
+
+**Fristen** (`FristenTest.java`, Mohammed): jede Fristart liefert die richtige Frist, unbekannte oder fehlende Fristart liefert nichts, jede Frist ist eine gültige Dauer, Tabelle und Timer im Modell stimmen überein (schlägt an, sobald jemand nur eins von beiden ändert), und eine Demo-Instanz zeigt, wie ein Timer die Frist aus der Tabelle liest. Ergebnis am 05.12.2026: alle 15 Tests grün (6 alte + 9 neue). Der Deploy auf der echten CIB-seven-Engine des Teams steht noch aus.

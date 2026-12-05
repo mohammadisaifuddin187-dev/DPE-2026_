@@ -21,6 +21,6 @@ für Kundenfreigaben, Benachrichtigungen und Berechtigungsgrenzen.
 ## Stand
 - [x] BPMN: Hauptprozess (3 Starts, 2 eingebettete Teilprozesse) und 4 Call-Activity-Teilprozesse (inkl. gemeinsamer Baustein Kundenentscheidung), überarbeitet nach dem Feedback von Prof. Stiehl → [Erklärung, Schwächen, offene Fragen](prozesse/team2/MODELL_ERKLAERUNG.md)
 - [x] DMN „Nachversorgungsbedarf“ und „Berechtigungsregel“ (Entwurf, von der Engine per `decisionRef` aufgerufen, getestet) → [DMN.md](prozesse/team2/DMN.md)
-- [ ] DMN „Fristen“
+- [x] DMN „Fristen“ (Tabelle und Test, Einbau ins BPMN offen) → [DMN.md](prozesse/team2/DMN.md#3-fristen)
 - [ ] External-Task-Worker, Camel-Routen (JMS, CBR), simulierter Lieferant
 - [ ] Tests und teamübergreifender Beispieldurchlauf
