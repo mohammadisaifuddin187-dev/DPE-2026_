@@ -6,3 +6,6 @@ target/
 .env
 werkzeuge/pfade/.aktuelle_instanz
 camel-daten/
+
+# Python
+__pycache__/

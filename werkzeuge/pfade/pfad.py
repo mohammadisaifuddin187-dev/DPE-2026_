@@ -439,12 +439,11 @@ def starten(art):
         pi = [x for x in r if x["definitionId"].startswith("T2_Materialversorgung")][0]["id"]
         print("Gestartet über bedingtes Startereignis 'Bestand unterschritten' (bestandMenge 30 < mindestbestand 40)")
     elif art == "timer":
-        d = call("GET", "/process-definition/key/T2_Materialversorgung")
-        jobs = call("GET", f"/job?processDefinitionId={d['id']}&timers=true")
-        if not jobs: sys.exit(f"Kein Timer-Start-Job gefunden. Erst '{CMD} einrichten'.")
-        call("POST", f"/job/{jobs[0]['id']}/execute")
-        pi = call("GET", f"/history/process-instance?processDefinitionId={d['id']}&startActivityId=Start_Timer&sortBy=startTime&sortOrder=desc&maxResults=1")[0]["id"]
-        print("Gestartet über Timer-Startereignis 'Prüftermin erreicht (alle 10 Tage)', Timer sofort ausgelöst")
+        # T2-30: Der Timer liegt im Prozess T2_Pruefterminplanung. Er startet je fälligem Profil diese Nachricht.
+        r = call("POST", "/message", {"messageName": "Team2_Prueftermin", "businessKey": key, "resultEnabled": True,
+                 "processVariables": vars_({"pflegehaushaltId": "PH-0001", "produktId": "TP-M"})})
+        pi = r[0]["processInstance"]["id"]
+        print("Gestartet über Nachrichten-Startereignis 'Prüftermin erreicht' (Team2_Prueftermin, wie T2_Pruefterminplanung)")
     else:
         sys.exit("Art muss manuell, bedingt oder timer sein.")
     open(MERKER, "w", encoding="utf-8").write(pi)

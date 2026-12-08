@@ -36,7 +36,8 @@ public class EndzustandTest {
     try (var s = Files.list(DIR)) { for (Path p : s.filter(p -> p.toString().matches(".*\\.(bpmn|dmn|js)$")).toList())
       d.addInputStream(p.getFileName().toString(), Files.newInputStream(p)); }
     d.deploy();
-    assertEquals(5, engine.getRepositoryService().createProcessDefinitionQuery().count(), "5 Prozesse deployt");
+    assertEquals(6, engine.getRepositoryService().createProcessDefinitionQuery().count(), "6 Prozesse deployt");
+    TestHttpConnector.runtime = rt;
     assertEquals(2, engine.getRepositoryService().createDecisionDefinitionQuery().count(), "2 DMN deployt");
   }
 
@@ -120,6 +121,39 @@ public class EndzustandTest {
   Fall lieferungOk(Fall f) {
     return f.antworte(LIEF_ANTWORT, v("bestellantwortStatus", "BESTAETIGT")).antworte(VERSAND, v())
         .antworte(BESTAETIGUNG, v("lieferbefund", "RICHTIG"));
+  }
+
+  // Verantwortlich: Saifudin Mohammadi (T2-30): Prüftermin startet je fälligem Profil eine eigene Instanz
+  List<String> pruefterminplanung(List<String> faellig) {
+    TestHttpConnector.antworten = Map.of("t2-prueftermine-ermitteln",
+        Map.of("faelligeVorgaenge", faellig, "anzahlFaellig", faellig.size()));
+    Job timer = mgmt.createJobQuery().processDefinitionKey("T2_Pruefterminplanung").timers().list().get(0);
+    mgmt.executeJob(timer.getId());
+    for (int i = 0; i < 20; i++) {
+      List<Job> jobs = mgmt.createJobQuery().processDefinitionKey("T2_Pruefterminplanung").executable().messages().list();
+      if (jobs.isEmpty()) break;
+      mgmt.executeJob(jobs.get(0).getId());
+    }
+    assertEquals(0, rt.createProcessInstanceQuery().processDefinitionKey("T2_Pruefterminplanung").count(), "Planung beendet");
+    var gestartet = rt.createProcessInstanceQuery().processDefinitionKey("T2_Materialversorgung").list();
+    List<String> keys = gestartet.stream().map(p -> p.getBusinessKey()).sorted().toList();
+    for (var p : gestartet) {
+      assertEquals(p.getBusinessKey().split(":")[0], rt.getVariable(p.getId(), "pflegehaushaltId"));
+      assertEquals(p.getBusinessKey().split(":")[1], rt.getVariable(p.getId(), "produktId"));
+      rt.deleteProcessInstance(p.getId(), "Test T2-30");
+    }
+    return keys;
+  }
+
+  @Test void tf20_pruefterminJeProfil() {
+    assertEquals(List.of("PH-0001:TP-M", "PH-0002:TP-L"), pruefterminplanung(List.of("PH-0001:TP-M", "PH-0002:TP-L")));
+    System.out.println("OK  Prüftermin: je Profil eine Instanz");
+  }
+
+  @Test void tf21_keinPrueftermin() {
+    assertEquals(List.of(), pruefterminplanung(List.of()));
+    assertEquals(1, hist.createHistoricActivityInstanceQuery().activityId("End_Keiner").finished().count());
+    System.out.println("OK  Prüftermin: keiner fällig");
   }
 
   @Test void tf01_nachversorgungAbgeschlossen() { endetIn(spielen(lieferungOk(new Fall())), "End_Abgeschlossen"); }

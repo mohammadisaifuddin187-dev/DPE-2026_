@@ -25,10 +25,10 @@ Erwartet:
 ## 2. CIB seven starten und Modelle deployen
 1. In `werkzeuge\start` auf **`cib_starten.cmd`** doppelklicken.
 2. Es öffnet sich ein zweites Fenster, in dem CIB seven läuft. **Dieses Fenster offen lassen.**
-3. Das Skript deployt alle 5 BPMN- und 2 DMN-Dateien aus `prozesse/team2` und startet eine Instanz mit Business Key `PH-0001:TP-M` über die Nachricht `PflegeApp_Bestandsmeldung_Team2`.
+3. Das Skript deployt alle 6 BPMN- und 2 DMN-Dateien aus `prozesse/team2` und startet eine Instanz mit Business Key `PH-0001:TP-M` über die Nachricht `PflegeApp_Bestandsmeldung_Team2`.
 4. Ergebnis: `cib_ergebnis.txt` auf dem Desktop.
 
-Erwartet: 5 Prozesse, 2 DMN und das Antwort-Skript deployt, Instanz gestartet. „Laufenden Vorgang prüfen“ ruft per HTTP-Konnektor den REST-Dienst `prozesslogik` (Port 8092) auf. Läuft der Dienst nicht, zeigt das Skript nach 3 Versuchen einen Incident an. Das ist dann richtig so. Weiter läuft die Instanz, wenn `code/team2/prozesslogik` läuft (braucht die Datenbank).
+Erwartet: 6 Prozesse, 2 DMN und das Antwort-Skript deployt, Instanz gestartet. „Laufenden Vorgang prüfen“ ruft per HTTP-Konnektor den REST-Dienst `prozesslogik` (Port 8092) auf. Läuft der Dienst nicht, zeigt das Skript nach 3 Versuchen einen Incident an. Das ist dann richtig so. Weiter läuft die Instanz, wenn `code/team2/prozesslogik` läuft (braucht die Datenbank).
 
 ## 3. Cockpit ansehen
 - Im Browser `http://localhost:8080` öffnen (CIB-seven-Fenster muss offen sein).
@@ -41,5 +41,5 @@ Erwartet: 5 Prozesse, 2 DMN und das Antwort-Skript deployt, Instanz gestartet. �
 |---|---|
 | Fenster schließt sich sofort | Nicht die `.ps1` doppelklicken, sondern die `.cmd`-Datei |
 | „CIB seven antwortet nicht“ | Läuft schon etwas auf Port 8080? Anderes Programm beenden und neu starten |
-| Deploy meldet weniger als 5 Prozesse | `cib_ergebnis.txt` zeigt die Antwort der Engine, damit ins Team |
+| Deploy meldet weniger als 6 Prozesse | `cib_ergebnis.txt` zeigt die Antwort der Engine, damit ins Team |
 | Alles neu laden | Ordner `Dokumente\DPE-Werkzeuge` löschen und Skript neu starten |

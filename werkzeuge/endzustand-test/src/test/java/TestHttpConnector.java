@@ -22,6 +22,9 @@ public class TestHttpConnector extends AbstractConnector<TestHttpConnector.Anfra
   /** Alle Aufrufe (URL und Payload), zum Nachsehen bei Fehlern. */
   static final List<String> aufrufe = Collections.synchronizedList(new ArrayList<>());
 
+  /** Engine des Tests, für Nachrichten an /engine-rest/message. */
+  static volatile org.camunda.bpm.engine.RuntimeService runtime;
+
   private static final ObjectMapper JSON = new ObjectMapper();
 
   public TestHttpConnector() {
@@ -40,6 +43,21 @@ public class TestHttpConnector extends AbstractConnector<TestHttpConnector.Anfra
     aufrufe.add(url + " " + payload);
     if (payload == null || !payload.toString().contains("businessKey")) {
       return new Antwort(400, "{\"fehler\":\"Payload ohne businessKey: " + payload + "\"}");
+    }
+    if (url.contains("/engine-rest/message")) {
+      // Prüfterminplanung (T2-30): Nachricht an die REST-API der Engine -> im Test direkt in der Test-Engine starten
+      try {
+        Map<?, ?> n = JSON.readValue(payload.toString(), Map.class);
+        Map<String, Object> werte = new java.util.HashMap<>();
+        ((Map<?, ?>) n.get("processVariables")).forEach((k, w) -> werte.put((String) k, ((Map<?, ?>) w).get("value")));
+        if (!Boolean.TRUE.equals(n.get("resultEnabled"))) {
+          return new Antwort(204, null);   // wie CIB seven: ohne resultEnabled keine Antwort -> ${response} fehlt
+        }
+        String id = runtime.startProcessInstanceByMessage((String) n.get("messageName"), (String) n.get("businessKey"), werte).getId();
+        return new Antwort(200, "[{\"resultType\":\"ProcessDefinition\",\"processInstance\":{\"id\":\"" + id + "\"}}]");
+      } catch (JsonProcessingException e) {
+        return new Antwort(400, "{\"fehler\":\"kein JSON\"}");
+      }
     }
     if (url.contains("/api/message/")) {
       // Nachricht in die ActiveMQ-Queue: Basic-Auth muss gesetzt sein (Stiehl 09 Folie 21), Antwort wie ActiveMQ als Text

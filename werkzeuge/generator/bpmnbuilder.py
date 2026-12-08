@@ -163,6 +163,12 @@ def listener(expr, event='start'):
     return f'<camunda:executionListener expression={a(expr)} event="{event}" />'
 
 
+# Verantwortlich: Saifudin Mohammadi (T2-32). Stiehl 07: Übergang vom Fachprozess zum Integrationsprozess farblich
+# kennzeichnen. Alle Elemente mit integration=True (Senden/Empfangen mit fremden Systemen) werden hellblau.
+# bioc = bpmn-js/Camunda Modeler, color = BPMN-in-Color (OMG), beide Namensräume stehen im Kopf der Datei.
+INTEGRATION_FARBE = (' bioc:stroke="#0D47A1" bioc:fill="#BBDEFB"'
+                     ' color:background-color="#BBDEFB" color:border-color="#0D47A1"')
+
 RETRY = '<camunda:failedJobRetryTimeCycle>R3/PT10S</camunda:failedJobRetryTimeCycle>'
 ANTWORT_SKRIPT = 'deployment://t2_antwort_uebernehmen.js'
 
@@ -220,6 +226,16 @@ def doc_el(text):
     return f'<bpmn:documentation>{escape(text)}</bpmn:documentation>' if text else ''
 
 
+def mehrfach(kw):
+    """Mehrfach-Instanz (multi=(Sammlung, Elementvariable, nacheinander?)). asyncBefore an der Aufgabe gilt dann
+    je Instanz: jede Instanz ist ein eigener Job mit eigener Wiederholung."""
+    if not kw.get('multi'):
+        return ''
+    coll, var, seq = kw['multi']
+    return (f'<bpmn:multiInstanceLoopCharacteristics isSequential="{str(seq).lower()}" '
+            f'camunda:collection={a(coll)} camunda:elementVariable={a(var)} />')
+
+
 def node_xml(p, n, messages):
     kw = n.kw
     attrs = f'id={a(n.id)} name={a(n.name)}'
@@ -241,15 +257,10 @@ def node_xml(p, n, messages):
         # direkt über den HTTP-Konnektor auf. asyncBefore + Retry: Fehler werden zu Wiederholungen und Incidents.
         attrs += ' camunda:asyncBefore="true"'
         body_ext = ext_block([RETRY, connector(kw['rest']), ANTWORT_LISTENER] + ext)
-        return f'<bpmn:{k} {attrs}>{d}{body_ext}{inc}{out}</bpmn:{k}>'
+        return f'<bpmn:{k} {attrs}>{d}{body_ext}{inc}{out}{mehrfach(kw)}</bpmn:{k}>'
     if k in ('serviceTask', 'sendTask', 'businessRuleTask'):
         attrs += f' camunda:type="external" camunda:topic={a(kw["topic"])}'
-        loop = ''
-        if kw.get('multi'):
-            coll, var, seq = kw['multi']
-            loop = (f'<bpmn:multiInstanceLoopCharacteristics isSequential="{str(seq).lower()}" '
-                    f'camunda:collection={a(coll)} camunda:elementVariable={a(var)} />')
-        return f'<bpmn:{k} {attrs}>{d}{body_ext}{inc}{out}{loop}</bpmn:{k}>'
+        return f'<bpmn:{k} {attrs}>{d}{body_ext}{inc}{out}{mehrfach(kw)}</bpmn:{k}>'
     if k == 'receiveTask':
         attrs += f' messageRef={a(kw["message"])}'
         return f'<bpmn:{k} {attrs}>{d}{body_ext}{inc}{out}</bpmn:{k}>'
@@ -395,6 +406,8 @@ def build(path, collab, processes, messages, header_comment):
             extra = ' isMarkerVisible="true"' if n.kind == 'exclusiveGateway' else ''
             if n.kind == 'subProcess':
                 extra = ' isExpanded="true"'
+            if n.kw.get('integration'):
+                extra += INTEGRATION_FARBE
             lab = ''
             if n.kind in EVENT_KINDS or n.kind in GW_KINDS:
                 if n.name:

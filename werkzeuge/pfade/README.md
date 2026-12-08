@@ -4,7 +4,7 @@
 
 Mit `pfad.py` spielt man eine Instanz von `T2_Materialversorgung` Schritt für Schritt durch CIB seven und entscheidet an jedem Haltepunkt selbst, welchen Weg sie nimmt. Das Skript übernimmt die Rollen, die es **noch nicht** gibt: Worker, Lieferant, Pflege-App und Team 3. Die einzige Benutzeraufgabe („Grenzfall prüfen“) erledigt man selbst in der Tasklist.
 
-So kann jeder alle 19 Pfade des Modells (100 % der Elemente und Flüsse aller 5 Prozesse) im Cockpit nachvollziehen, auch bevor die echten Teile fertig sind.
+So kann jeder alle 19 Pfade des Modells (100 % der Elemente und Flüsse aller 5 Prozesse des Materialversorgungs-Ablaufs) im Cockpit nachvollziehen, auch bevor die echten Teile fertig sind.
 
 | Datei | Wozu |
 |---|---|
@@ -41,7 +41,7 @@ So kann jeder alle 19 Pfade des Modells (100 % der Elemente und Flüsse aller 5 
 
 > **Achtung:** Saifudins Skript lädt **CIB seven Run 3.0.0**, die PDFs zeigen **2.2.0**. Die Abläufe sind gleich. Ob die Oberfläche bei 3.0.0 an einzelnen Stellen anders aussieht, ist noch nicht geprüft. Wer Unterschiede findet: bitte an Amar melden.
 
-`einrichten` deployt alle 5 BPMN und 2 DMN aus `prozesse/team2` und legt die Gruppe `pruefstelle` an, mit `demo` als Mitglied. Ohne diese Gruppe sieht man „Grenzfall prüfen“ nicht in der Tasklist.
+`einrichten` deployt alle 6 BPMN und 2 DMN aus `prozesse/team2` und legt die Gruppe `pruefstelle` an, mit `demo` als Mitglied. Ohne diese Gruppe sieht man „Grenzfall prüfen“ nicht in der Tasklist.
 
 ## 2. Befehle
 

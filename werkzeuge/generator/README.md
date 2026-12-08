@@ -2,7 +2,7 @@
 
 > Verantwortlich: Saifudin Mohammadi.
 
-Erzeugt die 5 BPMN-Dateien aus Python (Positionen, Labels, Camunda-Attribute) und prüft sie.
+Erzeugt die 6 BPMN-Dateien aus Python (Positionen, Labels, Camunda-Attribute) und prüft sie.
 
 ```bash
 pip install lxml SpiffWorkflow   # SpiffWorkflow bringt das BPMN-2.0-XSD mit

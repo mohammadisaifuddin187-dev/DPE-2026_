@@ -15,6 +15,7 @@
 | `T2_Kundenentscheidung.bpmn` | **Gemeinsamer Baustein** für Team 1, 2 und 3 (Senden/Empfangen über die Pflege-App, Nachfassen über Team 3) | 7 |
 | `T2_Bestellabwicklung.bpmn` | Bestellung senden (JMS), Antwort empfangen, Nachfassen über Team 3, Ersatzoption prüfen | 8–9 |
 | `T2_Lieferpruefung.bpmn` | Versand, Lieferbestätigung über die App, Klärung über Team 3 | 9–10 |
+| `T2_Pruefterminplanung.bpmn` | Täglicher Timer: ermittelt die Profile mit Prüftermin und startet je Profil eine eigene Instanz des Hauptprozesses (T2-30) | 1 |
 | `T2_Nachversorgungsbedarf.dmn` | Entscheidungstabelle: Reicht der Bestand bis Prüftermin + Lieferzeit? → [DMN.md](DMN.md) | 3 |
 | `T2_Berechtigungsregel.dmn` | Entscheidungstabelle: AUTOMATISCH, KUNDENFREIGABE oder PRUEFUNG → [DMN.md](DMN.md) | 5–6 |
 | `t2_antwort_uebernehmen.js` | Übernimmt die JSON-Antwort der REST-Dienste (HTTP-Konnektor) als Prozessvariablen; wird mitdeployt | – |
@@ -41,7 +42,7 @@ Stiehls Urteil: *„Die Modelle sind in sich weitgehend sauber.“* Was nicht pa
 
 | Nr | Rückmeldung von Stiehl | Jetzt im Modell | Team 1/3 betroffen? |
 |---|---|---|---|
-| 1 | „Nächste Prüfung terminieren“ widerspricht dem festen Timer. | **Gestrichen.** Den nächsten Termin setzt allein der zyklische Timer „Prüftermin erreicht (alle 10 Tage)“. | Nein |
+| 1 | „Nächste Prüfung terminieren“ widerspricht dem festen Timer. | **Gestrichen.** Den nächsten Termin setzt allein der zyklische Timer (seit T2-30 im Prozess `T2_Pruefterminplanung`). | Nein |
 | 2 | Mehrere Instanzen gleichzeitig: ein zweiter Durchlauf kann doppelt bestellen. | Neu nach den Starts: Service-Aufgabe **„Laufenden Vorgang prüfen“** (sucht eine Instanz mit gleichem Business Key `PH-<Haushalt>:<Produkt>`) und Gateway **„Vorgang bereits offen?“** → Ende „Vorgang bereits offen“. | Nein |
 | 3 | Abbruchpfade enden „stumm“: kein Ergebnis an die App, Reichweitenrisiko nur teilweise, Bestand nur im Erfolgsfall fortgeschrieben. | Jedes Ende ohne Lieferung ist ein **Nachrichten-Endereignis „Ergebnis“ an die Pflege-App** (HTTP-Konnektor in die Queue `Team2_PflegeApp`). Es meldet Ergebnis, Grund und Reichweitenrisiko und schreibt den Vorgang (Zustand, Grund) in der Datenbank fort. Den Bestand selbst ändert nur eine Lieferung, deshalb wird er nur im Abschluss fortgeschrieben. Die Quittung „Kenntnisnahme“ entfällt. | Nein (Pflege-App) |
 | 4 | Fristen werden je Ebene anders eskaliert. | **Einheitlich:** Jede abgelaufene Frist (Kunde, Lieferant, Lieferung) geht an Team 3. In der Kundenentscheidung: Frist 3 Tage → „Nachfassen beauftragen“ (Team 3) → einmal erneut warten → sonst „Nicht freigegeben“. Die eigene Erinnerung und das Ende „Erinnerung gesendet“ sind gestrichen. | **Ja, Team 3** (Nachfassauftrag auch für Kundenentscheidungen). Nur Vorschlag. |
@@ -61,7 +62,7 @@ Kernaussage von Stiehl: *Die Pflege-App ist ein eigenständiges System. Mit ihr 
 
 | Nr | Feedback | Umgesetzt |
 |---|---|---|
-| 1 | Regelmäßiger Lauf = Timer-Ereignis | Zyklischer Timer-Start „Prüftermin erreicht (alle 10 Tage)“, eigener Prüflauf gelöscht |
+| 1 | Regelmäßiger Lauf = Timer-Ereignis | Zyklischer Timer-Start im Prozess `T2_Pruefterminplanung` (täglich), startet je fälligem Profil eine Instanz; eigener Prüflauf gelöscht |
 | 2 | Bestand selbst führen → bedingter Start | Bedingter Start „Bestand unterschritten“, Pool Esper gelöscht |
 | 3 | Bestand nicht nochmal abfragen | Bestandsabfrage gestrichen (T2-003) |
 | 4 | Pflege-App = eigenständiges System | Senden-/Empfangen-Aufgaben statt Benutzeraufgaben |
@@ -72,7 +73,7 @@ Kernaussage von Stiehl: *Die Pflege-App ist ein eigenständiges System. Mit ihr 
 
 ## Prozessgrenze
 - **Start (3 Auslöser laut Teamauftrag):**
-  - „Prüftermin erreicht (alle 10 Tage)“: zyklischer **Timer-Start** (`R/P10D`)
+  - „Prüftermin erreicht“: **Nachrichtenstart** `Team2_Prueftermin`. Auslöser ist der Timer im Prozess `T2_Pruefterminplanung`: täglich um 6 Uhr, je Versorgungsprofil mit Prüftermin eine eigene Instanz (Business Key `PH-<Haushalt>:<Produkt>`, T2-30)
   - „Bestand manuell gemeldet“: **Nachrichtenstart** ← Pflege-App, Nachricht `PflegeApp_Bestandsmeldung_Team2`
   - „Bestand unterschritten“: **bedingter Start** auf den Bestand in der eigenen Datenbank. In CIB seven nach jeder Bestandsänderung per REST `POST /condition` auslösen.
 - **Kein doppelter Vorgang:** „Laufenden Vorgang prüfen“ direkt nach den Starts.
@@ -134,11 +135,11 @@ Die Zuordnung zu den Zuständen ist ein Vorschlag für den Integrationskreis.
 Jede teamübergreifende Nachricht soll den gemeinsamen Ereignisrahmen tragen (Integrationspaket 6.5): `ereignisId`, `ereignistyp`, `zeitpunkt`, `quelle`, `pflegehaushaltId`, `vorgangId`, `korrelationsId`, `schemaVersion`, `nutzdaten`.
 
 ## Projektannahmen – nicht von Stiehl vorgegeben
-- Fristen: Antwortfrist Kunde 3 Tage, Antwortfrist Lieferant 1 Tag, Versandfrist 5 Tage, Bestätigungsfrist 3 Tage, Klärungsfrist 7 Tage; jeweils einmal Nachfassen über Team 3, wo modelliert. Prüftermin alle 10 Tage (Beispiel von Stiehl). Später konfigurierbar (DMN „Fristen“).
+- Fristen: Antwortfrist Kunde 3 Tage, Antwortfrist Lieferant 1 Tag, Versandfrist 5 Tage, Bestätigungsfrist 3 Tage, Klärungsfrist 7 Tage; jeweils einmal Nachfassen über Team 3, wo modelliert. Prüftermin je Profil alle `pruefintervallTage` Tage (Testdaten: 10, Beispiel von Stiehl). Später konfigurierbar (DMN „Fristen“).
 - Höchstens 3 Vorschläge je Bestellfreigabe, höchstens 2 Bestellversuche (Ersatz).
 
 ## Offen (Stiehl/Integrationskreis)
-- **Timer-Start und Instanz:** Ein Timer-Start erzeugt je Zyklus eine Instanz ohne Haushalt und Produkt. Wie werden die fälligen Versorgungsprofile zugeordnet? (Frage für den Termin am 25.11.)
+- **Prüftermin (T2-30, gelöst als Projektannahme):** fällig, wenn die Tage seit 01.01.1970 durch `pruefintervallTage` teilbar sind. Eine Spalte „nächste Prüfung“ im Datenmodell wäre genauer (mit Erion abstimmen).
 - **Esper:** Eventing ist Pflicht. Wo setzen wir Esper ein, z. B. für die Verbrauchsprognose?
 - Gemeinsame Kennungen (`PH-…`, `VG-T2-…`) und Nachrichtenformate
 - Wie Team 1 und 3 die Kundenentscheidung aufrufen (Call Activity oder Nachricht), und ob Team 3 Nachfassaufträge für Kundenentscheidungen übernimmt
