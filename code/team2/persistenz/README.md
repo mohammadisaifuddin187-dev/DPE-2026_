@@ -50,6 +50,27 @@ An die Engine gehen: Business Key `PH-0001:TP-M` sowie `pflegehaushaltId`, `prod
 
 **Ersatzoption:** Meldet die App das Ersatzprodukt eines Versorgungsprofils, wird der Bestand unter dem Produkt des Profils gespeichert und der Prozess mit dessen Business Key gestartet. So rechnet auch `prozesslogik`, und es entsteht kein zweiter Vorgang für denselben Bedarf.
 
+## Bedingter Start (T2-05)
+
+Pro Meldung startet genau **ein** Vorgang. `POST /bestand` lässt zuerst die Engine den bedingten Start „Bestand
+unterschritten“ auswerten (`POST /engine-rest/condition` mit `bestandMenge`, `mindestbestand` und dem Business Key, nur
+für die neueste Version von `T2_Materialversorgung`). Startet dabei eine Instanz, ist der Vorgang begonnen. Sonst folgt
+der Nachrichtenstart „Bestand manuell gemeldet“ (`POST /engine-rest/message`).
+
+Warum nicht beide: Bei Bestand < Mindestbestand würden sonst zwei Instanzen gleichzeitig starten, „Laufenden Vorgang
+prüfen“ würde zwei zählen und beide beenden. Die Regel „unter Mindestbestand“ steht nur im Modell, nicht im Java-Code.
+Die Fortschreibung nach einer Lieferung löst nichts aus: Der Bestand steigt, und der eigene Vorgang läuft noch.
+
+In der Antwort steht `"startereignis"`: `Bestand unterschritten` oder `Bestand manuell gemeldet`.
+
+```bash
+# Testdaten: Mindestbestand 40 -> 25 startet bedingt, 100 per Nachricht
+curl -s -X POST http://localhost:8093/bestand -H "Content-Type: application/json" \
+  -d '{"pflegehaushaltId":"PH-0001","produktId":"TP-M","menge":25}'
+```
+
+Unit-Test: `BestandResourceStartTest` (erst Bedingung, sonst Nachricht, nie beides).
+
 ## Bestandsereignisse für Esper (T2-37)
 
 Nach dem Speichern legt `POST /bestand` ein Ereignis in die Queue `Team2_Bestandsereignis_Esper`. Dort liest es das
@@ -82,5 +103,4 @@ Noch nicht dabei: Bestandsänderungen durch die Fortschreibung nach einer Liefer
 „Bestand und Verbrauch fortschreiben“). Ob die Esper-Regel auch diese Ereignisse braucht, kläre ich mit Mohammed.
 
 ## Offen (Sprint 2)
-- T2-05: nach jeder Bestandsänderung `POST /condition` (bedingter Start)
 - T2-12: App-Antworten (Kundenentscheidung, Lieferbestätigung) über Queue und Camel
