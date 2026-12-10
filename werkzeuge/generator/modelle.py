@@ -116,6 +116,15 @@ def setze(var, wert):
     return f"${{execution.setVariable('{var}', '{wert}')}}"
 
 
+# T2-35 (Erion): vorgangId für jeden Vorgang, gesetzt am Zusammenführungs-Gateway hinter den drei Starts.
+# JavaScript wie die übrigen Skripte im Modell (Konnektor-Payloads, t2_antwort_uebernehmen.js).
+VORGANG_ID_LISTENER = ('<camunda:executionListener event="start">'
+                       '<camunda:script scriptFormat="JavaScript">'
+                       'if (execution.getVariable("vorgangId") == null) { '
+                       'execution.setVariable("vorgangId", "VG-T2-" + execution.getProcessInstanceId()); }'
+                       '</camunda:script></camunda:executionListener>')
+
+
 # ---------------------------------------------------------------- Hauptprozess
 def hauptprozess():
     p = Process('T2_Materialversorgung', 'Materialversorgung',
@@ -142,8 +151,13 @@ def hauptprozess():
           ev='conditional', condition='${bestandMenge < mindestbestand}',
           doc='Bedingter Start auf den Bestand der eigenen Datenbank. CIB seven: nach jeder Bestandsänderung '
               'REST "POST /condition" (die Engine überwacht keine Tabellen).')
-    p.add('GW_Start', 'exclusiveGateway', '', 350, Y,
-          listeners=["${execution.setVariable('anzahlBestellversuche', 0)}"])
+    # T2-35 (Erion): Hier laufen alle drei Starts zusammen, deshalb wird die vorgangId nur an dieser Stelle gesetzt.
+    # Eine Instanz = ein Nachversorgungsvorgang, also vorgangId = VG-T2-<Instanz-ID>. Bringt ein Start schon eine
+    # vorgangId mit, bleibt sie erhalten. An die Aufrufaktivitäten geht sie über die vorhandenen in-Mappings.
+    p.add('GW_Start', 'exclusiveGateway', '', 350, Y, ext=[VORGANG_ID_LISTENER],
+          listeners=["${execution.setVariable('anzahlBestellversuche', 0)}"],
+          doc='Alle drei Starts laufen hier zusammen. Setzt anzahlBestellversuche = 0 und die vorgangId '
+              '(VG-T2-<Instanz-ID>), falls der Start keine mitbringt (T2-35).')
     # --- Punkt 2: läuft schon ein Vorgang?
     p.add('T_Offen', 'serviceTask', 'Laufenden Vorgang prüfen', 470, Y, rest=rest('vorgang-pruefen'),
           doc='Sucht eine laufende Instanz mit gleichem Business Key PH-<Haushalt>:<Produkt> (Stiehl Punkt 2). '

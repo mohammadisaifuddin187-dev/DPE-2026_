@@ -97,7 +97,7 @@
 | T2-32 | #47 | Fach-/Integrationsprozess farblich markieren | Generator färbt `integration=True`, Vorschaubild vor Merge | 1 | **Saifudin** | offen |
 | T2-33 | #48 | Startskript für die Demo | startet ActiveMQ, MySQL, CIB seven, alle Module, deployt BPMN/DMN/JS | 3 | **Mohammed** | offen |
 | T2-34 | #49 | Fristen als DMN | `T2_Fristen.dmn` + Test (Projekthandbuch 5.6), Einbau ins BPMN: Saifudin | 3 | **Mohammed** | offen |
-| T2-35 | #50 | `vorgangId` beim Start setzen | nicht mehr leer im Lauf | 1 | **Erion** | offen |
+| T2-35 | #50 | `vorgangId` beim Start setzen | nicht mehr leer im Lauf | 1 | **Erion** | Umsetzung im PR, Review offen |
 | T2-36 | #51 | Datenmodell zusammenlegen | keine doppelten Entities in prozesslogik/persistenz | 3 | **Erion** (mit Saifudin) | offen |
 | T2-37 | #52 | Bestandsereignisse für Esper | Ereignisse für T2-18, mit Mohammed abgestimmt | 3 | **Erion** | offen |
 

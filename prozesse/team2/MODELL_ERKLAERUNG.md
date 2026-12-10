@@ -98,7 +98,7 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 | Prüfung | XSD (BPMN 2.0, OMG), bpmnlint, `werkzeuge/stilcheck.py`, Logikprüfung. **Kein Deploy-Test auf einer laufenden Engine bisher.** |
 
 **Wichtige Variablen:**
-- Kennungen: `pflegehaushaltId`, `vorgangId`, `produktId`
+- Kennungen: `pflegehaushaltId`, `vorgangId`, `produktId`. Die `vorgangId` setzt der Prozess selbst am Gateway hinter den drei Starts: `VG-T2-<Instanz-ID>`, außer der Start bringt schon eine mit (T2-35). Eine Instanz ist ein Vorgang, über die in-Mappings geht die `vorgangId` an alle Aufrufaktivitäten.
 - Bestand und Bedarf: `bestandMenge`, `mindestbestand`, `nachversorgungsbedarf`, `verbrauchssprung`
 - Vorgang: `vorgangOffen`, `vorgangszustand`, `ablehnungsgrund`
 - Freigabe: `freigabeweg`, `bestellvorschlag`, `anzahlVorschlaege`, `anzahlBestellversuche`, `entscheidung`, `kundenentscheidungErgebnis`, `kundenentscheidungGrund`, `nachgefasst`
