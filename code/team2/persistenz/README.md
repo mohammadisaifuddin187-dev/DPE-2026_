@@ -48,6 +48,8 @@ Antworten:
 
 An die Engine gehen: Business Key `PH-0001:TP-M` sowie `pflegehaushaltId`, `produktId`, `bestandMenge`, `mindestbestand`.
 
+**Ersatzoption:** Meldet die App das Ersatzprodukt eines Versorgungsprofils, wird der Bestand unter dem Produkt des Profils gespeichert und der Prozess mit dessen Business Key gestartet. So rechnet auch `prozesslogik`, und es entsteht kein zweiter Vorgang für denselben Bedarf.
+
 ## Bestandsereignisse für Esper (T2-37)
 
 Nach dem Speichern legt `POST /bestand` ein Ereignis in die Queue `Team2_Bestandsereignis_Esper`. Dort liest es das

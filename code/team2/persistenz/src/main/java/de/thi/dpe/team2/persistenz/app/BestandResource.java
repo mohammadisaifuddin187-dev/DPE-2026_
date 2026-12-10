@@ -55,11 +55,11 @@ public class BestandResource {
         boolean ereignisGesendet = ereignisSenden(m, g);
 
         // 3. Prozess starten: Business Key wie im Team vereinbart (PH-0001:TP-M), damit
-        //    "Laufenden Vorgang prüfen" doppelte Vorgänge erkennt.
-        String businessKey = m.pflegehaushaltId() + ":" + m.produktId();
+        //    "Laufenden Vorgang prüfen" doppelte Vorgänge erkennt. Produkt = Produkt des Versorgungsprofils.
+        String businessKey = m.pflegehaushaltId() + ":" + g.produktId();
         Map<String, Object> variablen = Map.of(
                 "pflegehaushaltId", m.pflegehaushaltId(),
-                "produktId", m.produktId(),
+                "produktId", g.produktId(),
                 "bestandMenge", g.menge(),
                 "mindestbestand", g.mindestbestand());
         try {
@@ -92,7 +92,7 @@ public class BestandResource {
     /** T2-37: Ereignis in die Queue für Esper; ein Fehler wird nur protokolliert. */
     private boolean ereignisSenden(Meldung m, BestandService.Gespeichert g) {
         try {
-            ereignisse.senden(m.pflegehaushaltId(), m.produktId(), g.menge(), g.zeitpunkt(), g.verbrauchProTag());
+            ereignisse.senden(m.pflegehaushaltId(), g.produktId(), g.menge(), g.zeitpunkt(), g.verbrauchProTag());
             return true;
         } catch (RuntimeException e) {
             LOG.warnf("Bestandsereignis für Esper nicht gesendet: %s", e.getMessage());
