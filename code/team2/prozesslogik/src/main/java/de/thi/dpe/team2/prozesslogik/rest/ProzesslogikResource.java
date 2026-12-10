@@ -2,6 +2,7 @@
 package de.thi.dpe.team2.prozesslogik.rest;
 
 import de.thi.dpe.team2.prozesslogik.ProzesslogikService;
+import de.thi.dpe.team2.prozesslogik.PruefterminService;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -26,6 +27,7 @@ import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
  *   <li>POST /prozesslogik/vorschlag-erstellen  (Bestellfreigabe, "Produkt und Menge vorschlagen")</li>
  *   <li>POST /prozesslogik/ersatzoption-pruefen (Bestellabwicklung, "Ersatzoption prüfen")</li>
  *   <li>POST /prozesslogik/bestand-fortschreiben (Hauptprozess, "Bestand und Verbrauch fortschreiben")</li>
+ *   <li>POST /prozesslogik/prueftermine-ermitteln (Prüfterminplanung, "Fällige Prüftermine ermitteln", T2-30)</li>
  * </ul>
  * Testen ohne Engine, z. B. mit Postman: POST http://localhost:8092/prozesslogik/reichweite-berechnen
  * mit {"businessKey":"PH-0001:TP-M"}.
@@ -39,6 +41,10 @@ public class ProzesslogikResource {
 
     @Inject
     ProzesslogikService service;
+
+    // Verantwortlich: Saifudin Mohammadi (T2-30)
+    @Inject
+    PruefterminService prueftermine;
 
     @POST
     @Path("/vorgang-pruefen")
@@ -68,6 +74,13 @@ public class ProzesslogikResource {
     @Path("/bestand-fortschreiben")
     public Map<String, Object> bestandFortschreiben(Map<String, Object> variablen) {
         return protokoll("bestand-fortschreiben", variablen, service.bestandFortschreiben(variablen));
+    }
+
+    // Verantwortlich: Saifudin Mohammadi (T2-30)
+    @POST
+    @Path("/prueftermine-ermitteln")
+    public Map<String, Object> prueftermineErmitteln(Map<String, Object> variablen) {
+        return protokoll("prueftermine-ermitteln", variablen, prueftermine.ermitteln(variablen));
     }
 
     private static Map<String, Object> protokoll(String aufgabe, Map<String, Object> ein, Map<String, Object> aus) {

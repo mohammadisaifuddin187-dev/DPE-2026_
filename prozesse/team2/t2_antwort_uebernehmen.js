@@ -14,7 +14,8 @@ if (status == null || status < 200 || status >= 300) {
   var meldung = "REST-Dienst antwortet mit HTTP " + status + ": " + text;
   // T2-25 (Amar): Beim letzten Versuch und mit angehefteter Error-Boundary wird daraus ein BPMN-Fehler (Fehlerweg im
   // Modell). Ohne Error-Boundary nie, sonst würde die Instanz still enden.
-  if (letzterVersuch() && hatFehlerBoundary()) {
+  // Erst Boundary prüfen: Mehrfach-Instanzen (Prüfterminplanung) haben mehrere Jobs je Aktivität.
+  if (hatFehlerBoundary() && letzterVersuch()) {
     var BpmnError = Java.type("org.cibseven.bpm.engine.delegate.BpmnError");
     // Kurz halten: landet in t2Fehler und im Formular der IT-Aufgabe (Antworttext von ActiveMQ ist eine HTML-Seite)
     throw new BpmnError("T2_UEBERMITTLUNG", "Senden nach 3 Versuchen fehlgeschlagen: HTTP " + status);

@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS t2_versorgungsprofil (
   verbrauch_pro_tag      DECIMAL(6,2) NOT NULL,         -- Verbrauchsannahme (Stück/Tag)
   verbrauch_herkunft     VARCHAR(40)  NOT NULL,         -- 'konfiguriert' oder 'aus Testdaten abgeleitet'
   preisgrenze            DECIMAL(8,2) NOT NULL,         -- Gesamtpreis je Bestellung, darüber Kundenfreigabe (DMN: preisGesamt > preisgrenze)
-  pruefintervall_tage    INT          NOT NULL,         -- Timer-Start R/P10D
+  pruefintervall_tage    INT          NOT NULL,         -- Prüftermin alle n Tage (T2_Pruefterminplanung, T2-30)
   FOREIGN KEY (pflegehaushalt_id) REFERENCES t2_pflegehaushalt(id),
   FOREIGN KEY (produkt_id)        REFERENCES t2_produkt(id),
   FOREIGN KEY (ersatz_produkt_id) REFERENCES t2_produkt(id)

@@ -61,7 +61,8 @@ public class ProzesslogikService {
         Bestand neu = letzte.get(0);
         Bestand alt = letzte.size() > 1 ? letzte.get(1) : null;
         Lieferant l = lieferant(p.produktId);
-        double verbrauch = p.verbrauchProTag.doubleValue();
+        double annahme = p.verbrauchProTag.doubleValue();
+        double verbrauch = verbrauchFuerReichweite(v, annahme);
 
         Map<String, Object> aus = new HashMap<>();
         aus.put("pflegehaushaltId", k.haushalt());
@@ -74,7 +75,8 @@ public class ProzesslogikService {
         aus.put("mindestbestand", p.mindestbestand);
         aus.put("zielbestand", p.zielbestand);
         aus.put("reichweiteTage", Rechner.reichweiteTage(neu.menge, verbrauch));
-        aus.put("verbrauchssprung", Rechner.verbrauchssprung(verbrauch,
+        // Hat Esper den Sprung schon gemeldet (T2-18), bleibt er bestehen
+        aus.put("verbrauchssprung", esperSprung(v) || Rechner.verbrauchssprung(annahme,
                 alt == null ? null : alt.menge, alt == null ? null : alt.zeitpunkt, neu.menge, neu.zeitpunkt));
         return aus;
     }
@@ -230,6 +232,17 @@ public class ProzesslogikService {
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("bestellvorschlag ist kein JSON: " + s, e);
         }
+    }
+
+    /** Wert aus der Nachricht Esper_Verbrauchssprung_Team2. */
+    static boolean esperSprung(Map<String, Object> v) {
+        return Boolean.parseBoolean(text(v, "verbrauchssprung"));
+    }
+
+    /** Nach einem Sprung von Esper gilt der beobachtete Verbrauch, sonst die Annahme. Die Bestellmenge bleibt davon unberührt. */
+    static double verbrauchFuerReichweite(Map<String, Object> v, double annahme) {
+        return esperSprung(v) && v.get("beobachteterVerbrauchProTag") instanceof Number n
+                ? Math.max(annahme, n.doubleValue()) : annahme;
     }
 
     static String text(Map<String, Object> v, String name) {

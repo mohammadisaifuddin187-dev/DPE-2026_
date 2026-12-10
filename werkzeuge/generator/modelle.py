@@ -63,6 +63,18 @@ NACHFASSEN_KUNDE = team3('Team2_Team3_Nachfassauftrag', 'Nachfassen Pflegeperson
 NACHFASSEN_LIEFERANT = team3('Team2_Team3_Nachfassauftrag', 'Nachfassen Lieferant', 'bestellvorschlag', 'anzahlBestellversuche')
 KLAERUNG = team3('Team2_Team3_Klaerungsauftrag', 'Klaerung Lieferung', 'bestellung', 'lieferung', 'lieferbefund')
 
+# Prüftermin je Versorgungsprofil (T2-30, Schwäche S1): Der Prozess T2_Pruefterminplanung startet je fälligem Profil eine
+# eigene Instanz des Hauptprozesses über die REST-API der Engine (POST /engine-rest/message, wie Stiehl 07 F. 42).
+# Business Key PH-<Haushalt>:<Produkt>; Haushalt und Produkt gehen als Startvariablen mit. resultEnabled: Die Engine antwortet
+# mit 200 und der gestarteten Instanz (ohne das antwortet sie 204 ohne Inhalt, dann fehlt ${response}).
+ENGINE_MSG = 'http://localhost:8080/engine-rest/message'
+PRUEFTERMIN = {'url': ENGINE_MSG, 'felder': [],
+               'payload': 'var key = String(execution.getVariable("vorgangKey")); '
+                          'var teile = key.split(":"); '
+                          'JSON.stringify({messageName: "Team2_Prueftermin", businessKey: key, resultEnabled: true, processVariables: {'
+                          'pflegehaushaltId: {value: teile[0], type: "String"}, '
+                          'produktId: {value: teile[1], type: "String"}}});'}
+
 # Einheitliche Benennung (Stiehl Punkt 10): alles von Team 2 heißt "Materialversorgung (Team 2)"
 T2 = 'Materialversorgung (Team 2)'
 LIEFERANT = 'Lieferant (simuliert)'
@@ -118,10 +130,12 @@ def hauptprozess():
                'und schreibt den Vorgang (Zustand, Grund) in der Datenbank fort (Stiehl Punkt 3).')
     erfolglos = [setze('vorgangszustand', 'Erfolglos abgeschlossen')]
     # --- drei Starts
-    p.add('Start_Timer', 'startEvent', 'Prüftermin erreicht (alle 10 Tage)', 200, Y + 150, ev='timer',
-          timer=('timeCycle', 'R/P10D'), label_w=100,
-          doc='Zyklischer Timer-Start. Er ersetzt jedes eigene Terminieren (Stiehl Punkt 1). '
-              'Offen (Stiehl): Zuordnung der fälligen Haushalte/Produkte zu den Instanzen.')
+    p.add('Start_Prueftermin', 'startEvent', 'Prüftermin erreicht', 200, Y + 150, ev='message',
+          message='Msg_Prueftermin', label='top', label_w=70,
+          doc='Regelmäßiger Prüftermin je Versorgungsprofil (T2-30). Der Timer liegt im Prozess T2_Pruefterminplanung '
+              '(Stiehl Punkt 1: Timer statt eigenem Terminieren). Er startet je fälligem Profil eine eigene Instanz mit '
+              'Business Key PH-<Haushalt>:<Produkt>. Ein Timer-Start hier würde nur eine Instanz ohne Haushalt und '
+              'Produkt erzeugen (Schwäche S1).')
     p.add('Start_Manuell', 'startEvent', 'Bestand manuell gemeldet', 260, Y, ev='message', message='Msg_Bestandsmeldung',
           label_w=90, integration=True, doc='Die Pflegeperson meldet über die Pflege-App einen abweichenden Ist-Bestand.')
     p.add('Start_Bedingt', 'startEvent', 'Bestand unterschritten', 350, Y - 130, label='top', label_w=90,
@@ -154,7 +168,7 @@ def hauptprozess():
     p.add('GW_Bedarf', 'exclusiveGateway', 'Nachversorgung erforderlich?', 1070, Y, label=(990, 563, 76), label_w=76,
           doc='Entscheidet auf den Daten der DMN (nachversorgungErforderlich), Stiehl Punkt 8.')
     p.add('End_Ausreichend', 'endEvent', 'Bestand ausreichend', 1160, Y + 90, label='bottom', label_w=80,
-          doc='Kein Handlungsbedarf; der nächste zyklische Timer prüft erneut.')
+          doc='Kein Handlungsbedarf; der nächste Prüftermin prüft erneut.')
     p.add('XOR_BF', 'exclusiveGateway', '', 1250, Y)
     p.add('CA_Bestellfreigabe', 'callActivity', 'Bestellfreigabe', 1450, Y, size=(320, 80), called='T2_Bestellfreigabe',
           ins=['pflegehaushaltId', 'vorgangId', 'produktId', 'nachversorgungsbedarf', 'verbrauchssprung', 'ersatzGrund',
@@ -199,7 +213,7 @@ def hauptprozess():
     # --- Sequenzflüsse (Verzweigung: ein Weg waagerecht, die anderen über oben/unten rechts)
     p.flow('F01', 'Start_Manuell', 'GW_Start')
     p.flow('F02', 'Start_Bedingt', 'GW_Start', 'bottom', 'top')
-    p.flow('F03', 'Start_Timer', 'GW_Start', 'right', 'bottom')
+    p.flow('F03', 'Start_Prueftermin', 'GW_Start', 'right', 'bottom')
     p.flow('F04', 'GW_Start', 'T_Offen')
     p.flow('F05', 'T_Offen', 'GW_Offen')
     p.flow('F06', 'GW_Offen', 'End_Offen', 'top', 'left', via=[(590, Y - 90)], name='Ja', cond='${vorgangOffen}',
@@ -247,13 +261,15 @@ def hauptprozess():
     c.participant('P_Lieferant', LIEFERANT, 120, 70, W, 50)
     c.participant('P_PflegeApp', APP, 120, 130, W, 50)
     c.participant('P_Materialversorgung', T2, 120, 200, W, 560, process=p.id)
-    c.participant('P_Team1', TEAM1, 120, 800, W, 60)
+    c.participant('P_Planung', 'Prüfterminplanung (Team 2)', 120, 800, 500, 60)
+    c.participant('P_Team1', TEAM1, 680, 800, W - 560, 60)
     bf, ba, lp = 'CA_Bestellfreigabe', 'CA_Bestellabwicklung', 'CA_Lieferpruefung'
     LY = 215
 
     def lab(x):
         return (x + 4, LY, 110)
     c.msg('M01', 'Bestandsmeldung', 'P_PflegeApp', 'Start_Manuell', [(260, 180), (260, 502)], (200, 420, 70))
+    c.msg('M20', 'Prüftermin', 'P_Planung', 'Start_Prueftermin', [(200, 800), (200, Y + 168)], (206, 740, 60))
     c.msg('M02', N_ANFRAGE, bf, 'P_PflegeApp', [(1330, 480), (1330, 180)], lab(1330))
     c.msg('M03', N_ENTSCHEIDUNG, 'P_PflegeApp', bf, [(1450, 180), (1450, 480)], lab(1450))
     c.msg('M04', N_NACHFASS, bf, 'P_Team3', [(1570, 480), (1570, 60)], lab(1570))
@@ -273,7 +289,7 @@ def hauptprozess():
     c.msg('M18', 'Liefernachweis', 'SA_Nachweis', 'P_Team1', [(3770, 560), (3770, 800)], (3774, 770, 80))
     c.msg('M19', N_ERGEBNIS, 'SA_Ergebnis', 'P_PflegeApp', [(3940, 480), (3940, 180)], (3944, LY, 48))
     build(f'{OUT}/T2_Materialversorgung.bpmn', c, [p],
-          [('Msg_Bestandsmeldung', 'PflegeApp_Bestandsmeldung_Team2')], HDR)
+          [('Msg_Bestandsmeldung', 'PflegeApp_Bestandsmeldung_Team2'), ('Msg_Prueftermin', 'Team2_Prueftermin')], HDR)
 
 
 # ---------------------------------------------------------------- Bestellfreigabe
@@ -601,6 +617,44 @@ def lieferpruefung():
            ('Msg_Klaerungsergebnis', 'Team3_Klaerungsergebnis_Team2')], HDR)
 
 
-for fn in (hauptprozess, bestellfreigabe, kundenentscheidung, bestellabwicklung, lieferpruefung):
+
+# ---------------------------------------------------------------- Prüfterminplanung (T2-30)
+def pruefterminplanung():
+    """Verantwortlich: Saifudin Mohammadi (Story T2-30)."""
+    p = Process('T2_Pruefterminplanung', 'Prüfterminplanung',
+                doc='Löst Schwäche S1: Ein Timer-Start im Hauptprozess erzeugt nur eine Instanz für alle. Dieser Prozess '
+                    'läuft täglich, ermittelt die Versorgungsprofile mit Prüftermin und startet je Profil eine eigene '
+                    'Instanz des Hauptprozesses (Business Key PH-<Haushalt>:<Produkt>). Fällig = alle pruefintervallTage '
+                    'Tage (prozesslogik, Klasse Prueftermine).')
+    Y = 230
+    p.add('Start', 'startEvent', 'Prüftag erreicht (täglich 6 Uhr)', 170, Y, ev='timer',
+          timer=('timeCycle', '0 0 6 * * ?'), label_w=100,
+          doc='Zyklischer Timer-Start (Stiehl Punkt 1). Cron-Ausdruck: jeden Tag um 6 Uhr.')
+    p.add('T_Faellig', 'serviceTask', 'Fällige Prüftermine ermitteln', 320, Y, rest=rest('prueftermine-ermitteln'),
+          doc='REST prozesslogik: liest alle Versorgungsprofile aus der eigenen Datenbank. Antwort faelligeVorgaenge '
+              '(Liste der Business Keys) und anzahlFaellig.')
+    p.add('GW_Faellig', 'exclusiveGateway', 'Prüftermin fällig?', 470, Y, label=(390, 273, 76), label_w=76)
+    p.add('End_Keiner', 'endEvent', 'Kein Prüftermin fällig', 580, Y - 110, label='bottom', label_w=80,
+          doc='Heute hat kein Profil einen Prüftermin.')
+    p.add('S_Starten', 'sendTask', 'Prüfvorgang je Profil starten', 640, Y, rest=PRUEFTERMIN,
+          multi=("${S(faelligeVorgaenge).mapTo('java.util.ArrayList')}", 'vorgangKey', False),
+          doc='Mehrfach-Instanz (parallel): je fälligem Profil eine Nachricht "Team2_Prueftermin" an die Engine '
+              '(POST /engine-rest/message). Jede Instanz ist ein eigener Job mit Wiederholung (R3/PT10S). Doppelte Vorgänge '
+              'verhindert der Hauptprozess selbst ("Laufenden Vorgang prüfen", Stiehl Punkt 2).')
+    p.add('End_Gestartet', 'endEvent', 'Prüfvorgänge gestartet', 800, Y, label='bottom', label_w=80)
+    p.flow('F01', 'Start', 'T_Faellig')
+    p.flow('F02', 'T_Faellig', 'GW_Faellig')
+    p.flow('F03', 'GW_Faellig', 'S_Starten', name='Ja', cond='${anzahlFaellig > 0}', label=(498, Y - 22, 30))
+    p.flow('F04', 'GW_Faellig', 'End_Keiner', 'top', 'left', via=[(470, Y - 110)], name='Nein',
+           cond='${anzahlFaellig == 0}', label=(480, Y - 132, 34))
+    p.flow('F05', 'S_Starten', 'End_Gestartet')
+    c = Collab('Collab_T2_Pruefterminplanung')
+    c.participant('P_Pruefterminplanung', 'Prüfterminplanung - ' + T2, 60, 40, 860, 300, process=p.id)
+    c.participant('P_Hauptprozess', 'Materialversorgung - Hauptprozess (Team 2)', 60, 400, 860, 60)
+    c.msg('M01', 'Prüftermin', 'S_Starten', 'P_Hauptprozess', [(640, 270), (640, 400)], (646, 350, 60))
+    build(f'{OUT}/T2_Pruefterminplanung.bpmn', c, [p], [], HDR)
+
+
+for fn in (hauptprozess, bestellfreigabe, kundenentscheidung, bestellabwicklung, lieferpruefung, pruefterminplanung):
     fn()
 print('ok', sorted(f for f in os.listdir(OUT) if f.endswith('.bpmn')))

@@ -36,7 +36,7 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 
 | Startereignis | Art | Woher | Warum so |
 |---|---|---|---|
-| Prüftermin erreicht (alle 10 Tage) | Timer-Start, zyklisch (`R/P10D`) | Process Engine | Stiehl: Feature der Engine nutzen, kein eigener Prüflauf |
+| Prüftermin erreicht | Nachrichtenstart `Team2_Prueftermin` | Prozess `T2_Pruefterminplanung` (Timer täglich 6 Uhr, je fälligem Profil eine Nachricht) | Stiehl: Timer der Engine statt eigenem Prüflauf. Ein Timer direkt im Hauptprozess würde nur eine Instanz ohne Haushalt und Produkt erzeugen (S1, T2-30) |
 | Bestand manuell gemeldet | Nachrichtenstart | Pflege-App (Blackbox-Pool) | Die App ist ein eigenständiges System |
 | Bestand unterschritten | Bedingter Start (`${bestandMenge < mindestbestand}`) | eigene Datenbank | Stiehl: Wir führen den Bestand selbst |
 
@@ -46,7 +46,7 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 3. **Bedarf feststellen** (direkt im Fluss, seit der Besprechung am 25.11. kein Teilprozess mehr):
    - „Verbrauch und Reichweite berechnen“ liest den Ist-Bestand aus der Datenbank.
    - Regelaufgabe „Nachversorgungsbedarf feststellen“: Die Engine wertet die DMN direkt aus (`decisionRef`), siehe [DMN.md](DMN.md).
-   - **Ein** Ende „Bedarf ermittelt“. Der Teilprozess liefert nur Daten (`nachversorgungErforderlich`). Entschieden wird erst am Gateway danach (Stiehl Punkt 8). Bei „Nein“ → Ende „Bestand ausreichend“. Einen Folgetermin setzt niemand, das macht der zyklische Timer (Punkt 1).
+   - **Ein** Ende „Bedarf ermittelt“. Der Teilprozess liefert nur Daten (`nachversorgungErforderlich`). Entschieden wird erst am Gateway danach (Stiehl Punkt 8). Bei „Nein“ → Ende „Bestand ausreichend“. Einen Folgetermin setzt niemand, das macht der zyklische Timer der Prüfterminplanung (Punkt 1).
 4. Ein **XOR-Merge** vor der Bestellfreigabe nimmt auch die Ersatz-Schleife auf (Punkt 9).
 5. **Bestellfreigabe** (Call Activity) endet mit einem von 4 Ergebnissen:
    - „Bestellung freigegeben“ → weiter
@@ -90,9 +90,10 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 | Aufgaben | **Service-Aufgaben** (eigene Logik, Stiehl 07 Folie 36 „Fall 1“): HTTP-Konnektor (`http-connector`, POST mit JSON) auf den Quarkus-REST-Dienst `prozesslogik` (5 Aufgaben) bzw. `benachrichtigung` („Klärungsfall übergeben“); Antwort übernimmt `t2_antwort_uebernehmen.js` (Spin). `asyncBefore` + `R3/PT10S`: bei Fehlern 3 Wiederholungen, dann Incident. **Nachrichten an die Pflege-App** (Fall 2: Freigabeanfrage, Lieferbestätigung, Ergebnis und alle Abbruch-Enden): HTTP-Konnektor POST an die ActiveMQ-REST-API, Queue `Team2_PflegeApp`, Camel-Route im Modul `benachrichtigung` stellt zu. **Bestellung an den Lieferanten** (T2-14, Amar): HTTP-Konnektor in die Queue `Team2_Bestellung_Lieferant`, Camel routet per CBR (T2-15). **Nachfassen (2×) und Klärung an Team 3** (T2-17, Amar): HTTP-Konnektor in die Queues `Team2_Team3_Nachfassauftrag` / `Team2_Team3_Klaerungsauftrag` (Ereignisrahmen 6.5), bis Team 3 sie selbst liest, nimmt sie der Team-3-Stub an. An diesen vier Sende-Aufgaben hängt die Error-Boundary „Übermittlung fehlgeschlagen“ (T2-25). **Liefernachweis an Team 1:** HTTP-Konnektor in die Queue `Team2_Team1_Liefernachweis` (Ereignisrahmen 6.5), Empfang bis zur Abstimmung simuliert (Vorschlag, siehe docs/schnittstellen/T2_Liefernachweis_Vorschlag.md). Regelaufgaben: DMN direkt (`decisionRef`). Benutzeraufgaben: „Grenzfall prüfen“ (Prüfstelle, `candidateGroups="pruefstelle"`) und nach einem Übermittlungsfehler „… prüfen“ (IT-Betrieb, `candidateGroups="itbetrieb"`, T2-25). |
 | Empfangen | Empfangen-Aufgaben mit `messageRef`, Korrelation per REST `POST /message` (Nachrichtenname + `vorgangId`/Business Key), später über Camel |
 | Bedingter Start | `conditionalEventDefinition`. Auslösen per REST `POST /condition` mit den Variablen `bestandMenge` und `mindestbestand`, nach jeder Bestandsänderung (die Engine überwacht keine Tabellen) |
-| Timer-Start | `timeCycle` `R/P10D` (alle 10 Tage, unbegrenzt wiederholt) |
+| Timer-Start | Nur in `T2_Pruefterminplanung`: `timeCycle` `0 0 6 * * ?` (Cron, täglich 6 Uhr). „Fällige Prüftermine ermitteln“ (REST `prozesslogik`) liefert die Business Keys, die Sende-Aufgabe „Prüfvorgang je Profil starten“ ist eine **parallele Mehrfach-Instanz** und schickt je Profil `POST /engine-rest/message` (`Team2_Prueftermin`, `resultEnabled`). Jede Instanz ist ein eigener Job mit Wiederholung; doppelte Starts fängt „Laufenden Vorgang prüfen“ ab (live getestet) |
 | Pflicht laut Projektvorgaben | Sendeaufgabe „Bestellung übermitteln“ → JMS-Queue → Camel (CBR, XML↔JSON). Rückweg „Bestellantwort empfangen“ über Camel. **Esper:** Einsatz offen (siehe 6). |
 | Zeiten | ISO-8601-Dauern (P1D, P3D, P5D, P7D) |
+| Farben (T2-32) | **Hellblau** = Übergang vom Fachprozess zum Integrationsprozess (Stiehl 07): alle Sende-/Empfangsschritte und Nachrichten-Enden mit fremden Systemen (Pflege-App, Lieferant, Team 1, Team 3). Weiß = Fachlogik im eigenen System. Gesetzt im Generator über `integration=True` (`bioc`/`color`-Attribute, sichtbar im Camunda Modeler) |
 | Betrieb | `camunda:historyTimeToLive="P180D"` an jedem Prozess |
 | Prüfung | XSD (BPMN 2.0, OMG), bpmnlint, `werkzeuge/stilcheck.py`, Logikprüfung. **Kein Deploy-Test auf einer laufenden Engine bisher.** |
 
@@ -110,7 +111,7 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 
 | Nr | Schwäche | Verbesserung | Wer |
 |---|---|---|---|
-| S1 | **Timer-Start ohne Haushalt und Produkt:** Ein zyklischer Timer erzeugt je Zyklus eine Instanz, nicht je Profil. | Mit Stiehl klären, z. B. Timer je Versorgungsprofil oder Ermittlung der fälligen Profile direkt nach dem Start | Stiehl |
+| S1 | ~~Timer-Start ohne Haushalt und Produkt~~ | **Erledigt (T2-30):** eigener Prozess `T2_Pruefterminplanung` startet je fälligem Profil eine Instanz mit Business Key | – |
 | S2 | ~~Doppelte Vorgänge möglich~~ | **Erledigt (Runde 2):** „Laufenden Vorgang prüfen“ mit Business Key | – |
 | S3 | **Esper kommt nicht mehr vor**, obwohl Eventing Pflicht ist. | Esper z. B. für die Verbrauchsprognose oder für das Erkennen ausbleibender Rückmeldungen nutzen | Stiehl/Integrationskreis |
 | S4 | **Kreuzung in der Bestellfreigabe:** „Automatisch zulässig“ kreuzt die drei Nachrichtenflüsse der Kundenentscheidung. | Ohne Kreuzung bräuchte man ein zweites Ende „Bestellung freigegeben“ (gegen Regel 16/17). Wir lassen die Kreuzung bewusst stehen. | Team 2 |
@@ -125,7 +126,7 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 
 ## 6. Offene Punkte – im Integrationskreis bzw. mit Stiehl abstimmen
 
-- **Timer-Start und Instanz-Zuordnung** (S1) und **Einsatz von Esper** (S3)
+- **Einsatz von Esper** (S3)
 - Ob Team 1 und 3 die Kundenentscheidung über die Pflege-App mitnutzen (Senden/Empfangen statt Benutzeraufgabe)
 - Inhalt und Antworten von Nachfassauftrag und Klärungsauftrag (Team 3), insbesondere `NACHLIEFERUNG_BESTAETIGT`/`NICHT_GEKLAERT`
 - Wer betreibt die Pflege-App, und wer empfängt „Klärungsfall übergeben“?

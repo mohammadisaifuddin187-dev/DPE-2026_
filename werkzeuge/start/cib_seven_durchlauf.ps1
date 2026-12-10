@@ -54,7 +54,7 @@ try {
     # 4. Modelle aus diesem Repo-Ordner
     $modelle = Join-Path $repo "prozesse\team2"
 
-    # 5. Alle 5 BPMN und 2 DMN in einem Deployment
+    # 5. Alle 6 BPMN und 2 DMN in einem Deployment
     Push-Location $modelle
     $curlArgs = @("-s", "-X", "POST", "$rest/deployment/create",
                   "-F", "deployment-name=team2", "-F", "enable-duplicate-filtering=true")
@@ -63,8 +63,8 @@ try {
     Pop-Location
     $prozesse = (Invoke-RestMethod "$rest/process-definition/count?latestVersion=true").count
     $dmn      = (Invoke-RestMethod "$rest/decision-definition/count?latestVersion=true").count
-    Write-Host "Deployt: $prozesse Prozesse (erwartet mind. 5), $dmn DMN (erwartet mind. 2)"
-    if ($prozesse -lt 5 -or $dmn -lt 2) { Write-Host "Antwort der Engine: $antwort" -ForegroundColor Yellow }
+    Write-Host "Deployt: $prozesse Prozesse (erwartet mind. 6), $dmn DMN (erwartet mind. 2)"
+    if ($prozesse -lt 6 -or $dmn -lt 2) { Write-Host "Antwort der Engine: $antwort" -ForegroundColor Yellow }
 
     # 6. Instanz ueber "Bestand manuell gemeldet" starten
     $body = @{

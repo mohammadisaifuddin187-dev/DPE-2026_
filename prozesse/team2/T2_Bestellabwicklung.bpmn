@@ -60,17 +60,17 @@
 <bpmndi:BPMNShape id="P_Team3_di" bpmnElement="P_Team3" isHorizontal="true"><dc:Bounds x="120" y="740" width="1220" height="60" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="157" y="222" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="140" y="262" width="70" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="XOR_B_di" bpmnElement="XOR_B" isMarkerVisible="true"><dc:Bounds x="205" y="215" width="50" height="50" /></bpmndi:BPMNShape>
-<bpmndi:BPMNShape id="S_Bestellung_di" bpmnElement="S_Bestellung"><dc:Bounds x="280" y="200" width="140" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S_Bestellung_di" bpmnElement="S_Bestellung" bioc:stroke="#0D47A1" bioc:fill="#BBDEFB" color:background-color="#BBDEFB" color:border-color="#0D47A1"><dc:Bounds x="280" y="200" width="140" height="80" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="B_Fehler_Bestellung_di" bpmnElement="B_Fehler_Bestellung"><dc:Bounds x="282" y="262" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="312" y="292" width="95" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="UT_Bestellung_di" bpmnElement="UT_Bestellung"><dc:Bounds x="260" y="360" width="140" height="80" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="XOR_W_di" bpmnElement="XOR_W" isMarkerVisible="true"><dc:Bounds x="445" y="215" width="50" height="50" /></bpmndi:BPMNShape>
-<bpmndi:BPMNShape id="R_Antwort_di" bpmnElement="R_Antwort"><dc:Bounds x="520" y="200" width="140" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="R_Antwort_di" bpmnElement="R_Antwort" bioc:stroke="#0D47A1" bioc:fill="#BBDEFB" color:background-color="#BBDEFB" color:border-color="#0D47A1"><dc:Bounds x="520" y="200" width="140" height="80" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="B_Frist_di" bpmnElement="B_Frist"><dc:Bounds x="572" y="262" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="486" y="290" width="96" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="GW_A_di" bpmnElement="GW_A" isMarkerVisible="true"><dc:Bounds x="715" y="215" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="700" y="183" width="80" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="End_Bestaetigt_di" bpmnElement="End_Bestaetigt"><dc:Bounds x="1112" y="222" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1154" y="226" width="110" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="GW_N_di" bpmnElement="GW_N" isMarkerVisible="true"><dc:Bounds x="565" y="355" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="486" y="392" width="90" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="XOR_N_di" bpmnElement="XOR_N" isMarkerVisible="true"><dc:Bounds x="565" y="435" width="50" height="50" /></bpmndi:BPMNShape>
-<bpmndi:BPMNShape id="S_Nachfassen_di" bpmnElement="S_Nachfassen"><dc:Bounds x="520" y="520" width="140" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S_Nachfassen_di" bpmnElement="S_Nachfassen" bioc:stroke="#0D47A1" bioc:fill="#BBDEFB" color:background-color="#BBDEFB" color:border-color="#0D47A1"><dc:Bounds x="520" y="520" width="140" height="80" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="B_Fehler_Nachfassen_di" bpmnElement="B_Fehler_Nachfassen"><dc:Bounds x="622" y="582" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="650" y="640" width="85" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="UT_Nachfassen_di" bpmnElement="UT_Nachfassen"><dc:Bounds x="740" y="590" width="140" height="80" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="XOR_E_di" bpmnElement="XOR_E" isMarkerVisible="true"><dc:Bounds x="715" y="355" width="50" height="50" /></bpmndi:BPMNShape>
