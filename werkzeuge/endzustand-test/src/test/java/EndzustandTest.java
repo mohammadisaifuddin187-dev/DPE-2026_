@@ -10,6 +10,7 @@ import org.camunda.bpm.engine.externaltask.LockedExternalTask;
 import org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.camunda.bpm.engine.runtime.EventSubscription;
 import org.camunda.bpm.engine.runtime.Job;
+import org.camunda.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.camunda.bpm.engine.task.Task;
 import org.camunda.connect.plugin.impl.ConnectProcessEnginePlugin;
 import org.camunda.spin.plugin.impl.SpinProcessEnginePlugin;
@@ -102,7 +103,15 @@ public class EndzustandTest {
           mgmt.executeJob(timer.get(0).getId());
         } else {
           @SuppressWarnings("unchecked") Map<String, Object> werte = (Map<String, Object>) a;
-          rt.createMessageCorrelation(e.getEventName()).processInstanceId(e.getProcessInstanceId()).setVariables(werte).correlate();
+          MessageCorrelationBuilder korrelation = rt.createMessageCorrelation(e.getEventName());
+          if (e.getEventName().startsWith("PflegeApp_")) {
+            // Verantwortlich: Erion Kelmendi (T2-12, T2-35): Antworten der Pflege-App ordnet Camel über die vorgangId
+            // zu (correlationKeys in POST /message). Klappt nur, wenn die vorgangId bis in den Teilprozess reicht.
+            korrelation.processInstanceVariableEquals("vorgangId", "VG-T2-" + pi);
+          } else {
+            korrelation.processInstanceId(e.getProcessInstanceId());
+          }
+          korrelation.setVariables(werte).correlate();
         }
         continue;
       }
@@ -115,6 +124,14 @@ public class EndzustandTest {
   void endetIn(String pi, String ende) {
     assertEquals(1, hist.createHistoricActivityInstanceQuery().processInstanceId(pi).activityId(ende).finished().count(),
         "Hauptprozess endet in " + ende);
+    // Verantwortlich: Erion Kelmendi (T2-35): vorgangId nicht leer, im Hauptprozess und in jedem Teilprozess gleich
+    String key = hist.createHistoricProcessInstanceQuery().processInstanceId(pi).singleResult().getBusinessKey();
+    for (var instanz : hist.createHistoricProcessInstanceQuery().processInstanceBusinessKey(key).list()) {
+      var vorgangId = hist.createHistoricVariableInstanceQuery().processInstanceId(instanz.getId())
+          .variableName("vorgangId").singleResult();
+      assertNotNull(vorgangId, "vorgangId fehlt in " + instanz.getProcessDefinitionKey());
+      assertEquals("VG-T2-" + pi, vorgangId.getValue(), "vorgangId in " + instanz.getProcessDefinitionKey());
+    }
     System.out.println("OK  " + ende);
   }
 
