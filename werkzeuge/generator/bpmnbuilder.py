@@ -170,6 +170,8 @@ INTEGRATION_FARBE = (' bioc:stroke="#0D47A1" bioc:fill="#BBDEFB"'
                      ' color:background-color="#BBDEFB" color:border-color="#0D47A1"')
 
 RETRY = '<camunda:failedJobRetryTimeCycle>R3/PT10S</camunda:failedJobRetryTimeCycle>'
+# T2-25 (Amar): BPMN-Fehler, den t2_antwort_uebernehmen.js beim letzten Versuch wirft, wenn eine Error-Boundary angeheftet ist
+FEHLER_ID, FEHLER_CODE, FEHLER_NAME = 'Error_Uebermittlung', 'T2_UEBERMITTLUNG', 'Übermittlung fehlgeschlagen'
 ANTWORT_SKRIPT = 'deployment://t2_antwort_uebernehmen.js'
 
 
@@ -320,6 +322,8 @@ def node_xml(p, n, messages):
                      f'camunda:topic={a(kw["topic"])} />')
         elif ev == 'message':
             evdef = f'<bpmn:messageEventDefinition id={a(n.id + "_Def")} messageRef={a(kw["message"])} />'
+        elif ev == 'error':
+            evdef = f'<bpmn:errorEventDefinition id={a(n.id + "_Def")} errorRef={a(FEHLER_ID)} camunda:errorMessageVariable="t2Fehler" />'
         elif ev == 'conditional':
             evdef = (f'<bpmn:conditionalEventDefinition id={a(n.id + "_Def")}>'
                      f'<bpmn:condition xsi:type="bpmn:tFormalExpression">{escape(kw["condition"])}</bpmn:condition>'
@@ -393,6 +397,8 @@ def build(path, collab, processes, messages, header_comment):
         out.append('</bpmn:process>')
     for mid, mname in messages:
         out.append(f'<bpmn:message id={a(mid)} name={a(mname)} />')
+    if any(n.kw.get('ev') == 'error' for p in processes for n in p.nodes.values()):
+        out.append(f'<bpmn:error id={a(FEHLER_ID)} name={a(FEHLER_NAME)} errorCode={a(FEHLER_CODE)} />')
     # Diagram
     out.append(f'<bpmndi:BPMNDiagram id="BPMNDiagram_1"><bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement={a(collab.id)}>')
     for pid, name, pref, x, y, w, h in collab.participants:

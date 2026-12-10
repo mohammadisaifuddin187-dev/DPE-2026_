@@ -97,6 +97,17 @@ N_KERGEBNIS = 'Klärungs-Ergebnis'
 N_ERGEBNIS = 'Ergebnis'
 
 
+# T2-25 (Amar): technischer Fehler beim Senden in die Queue. Stiehl A16: Error = technisch -> IT-Experte.
+# Antwortet ActiveMQ auch beim 3. Versuch mit einem Fehler, wirft t2_antwort_uebernehmen.js den BPMN-Fehler
+# T2_UEBERMITTLUNG; die Error-Boundary führt zu einer Benutzeraufgabe für den IT-Betrieb, danach wird erneut gesendet.
+# Ist ActiveMQ gar nicht erreichbar, wirft schon der Konnektor: dann bleibt es bei Wiederholungen + Incident (Cockpit).
+IT = 'itbetrieb'
+FEHLER = 'Übermittlung fehlgeschlagen'
+FEHLER_DOC = ('Technischer Fehler: ActiveMQ hat die Nachricht auch beim 3. Versuch abgelehnt (HTTP-Status nicht 2xx). '
+              'Der IT-Betrieb behebt die Ursache (z. B. Zugangsdaten, Queue) und schließt die Aufgabe ab; danach wird erneut gesendet.')
+FEHLER_FORM = [('t2Fehler', 'Fehlermeldung', 'string', {'readonly': True})]
+
+
 def ergebnis(var, wert):
     return f"${{execution.setVariable('{var}', '{wert}')}}"
 
@@ -403,9 +414,12 @@ def kundenentscheidung():
     p.add('B_Frist', 'boundaryEvent', 'Antwortfrist abgelaufen (3 Tage)', 560, 340, attached='R_Entscheidung', ev='timer',
           timer=('timeDuration', 'P3D'), label=(456, 350, 96), label_w=96, doc=PA + 'Antwortfrist 3 Tage.')
     p.add('GW_Nach', 'exclusiveGateway', 'Bereits nachgefasst?', 560, 440, label=(456, 452, 90), label_w=90)
-    p.add('S_Nachfassen', 'sendTask', 'Nachfassen beauftragen', 560, 540, rest=NACHFASSEN_KUNDE, integration=True,
+    p.add('XOR_Nach', 'exclusiveGateway', '', 560, 530)
+    p.add('S_Nachfassen', 'sendTask', 'Nachfassen beauftragen', 560, 620, rest=NACHFASSEN_KUNDE, integration=True,
           doc='Team 3 fasst bei der Pflegeperson nach. Schnittstelle = Vorschlag zur Abstimmung.',
           listeners=[("${execution.setVariable('nachgefasst', true)}", 'end')])
+    p.add('B_Fehler', 'boundaryEvent', FEHLER, 610, 660, attached='S_Nachfassen', ev='error', label=(620, 697), label_w=85)
+    p.add('UT_Nachfassen', 'userTask', 'Nachfassauftrag prüfen', 780, 690, group=IT, doc=FEHLER_DOC, form=FEHLER_FORM)
     p.add('GW_E', 'exclusiveGateway', 'Entscheidung?', 720, Y, label=(640, 262, 70), label_w=70)
     p.add('End_Aenderung', 'endEvent', 'Änderung gewünscht', 870, 190, label='right', label_w=80,
           listeners=[ergebnis('kundenentscheidungErgebnis', 'Änderung gewünscht')])
@@ -430,19 +444,22 @@ def kundenentscheidung():
     p.flow('F08', 'GW_E', 'XOR_NF', 'bottom', 'top', name='Abgelehnt', cond="${entscheidung == 'ABLEHNEN'}",
            label=(726, 392, 60), listeners=[setze('kundenentscheidungGrund', 'Kunde: abgelehnt')])
     p.flow('F09', 'B_Frist', 'GW_Nach', 'bottom', 'top')
-    p.flow('F10', 'GW_Nach', 'S_Nachfassen', 'bottom', 'top', name='Nein', cond='${!nachgefasst}', label=(568, 470, 30))
-    p.flow('F11', 'S_Nachfassen', 'XOR_W', 'left', 'bottom', via=[(430, 540)])
+    p.flow('F10', 'GW_Nach', 'XOR_Nach', 'bottom', 'top', name='Nein', cond='${!nachgefasst}', label=(568, 470, 30))
+    p.flow('F11', 'S_Nachfassen', 'XOR_W', 'left', 'bottom', via=[(430, 620)])
     p.flow('F12', 'GW_Nach', 'XOR_NF', name='Ja (keine Antwort)', cond='${nachgefasst}', label=(592, 418, 110),
            listeners=[setze('kundenentscheidungGrund', 'Kunde: keine Antwort trotz Nachfassen')])
     p.flow('F13', 'XOR_NF', 'End_NichtFreigegeben')
+    p.flow('F14', 'B_Fehler', 'UT_Nachfassen', 'bottom', 'left')
+    p.flow('F15', 'UT_Nachfassen', 'XOR_Nach', 'top', 'right')
+    p.flow('F16', 'XOR_Nach', 'S_Nachfassen', 'bottom', 'top')
     c = Collab('Collab_T2_Kundenentscheidung')
     c.participant('P_PflegeApp', APP, 60, 10, 960, 50)
-    c.participant('P_Kundenentscheidung', 'Kundenentscheidung (gemeinsamer Baustein) - ' + T2, 60, 100, 960, 520,
+    c.participant('P_Kundenentscheidung', 'Kundenentscheidung (gemeinsamer Baustein) - ' + T2, 60, 100, 960, 660,
                   process=p.id)
-    c.participant('P_Team3', TEAM3, 60, 660, 960, 60)
+    c.participant('P_Team3', TEAM3, 60, 800, 960, 60)
     c.msg('M01', N_ANFRAGE, 'S_Anfrage', 'P_PflegeApp', [(300, 260), (300, 60)], (306, 150, 52))
     c.msg('M02', N_ENTSCHEIDUNG, 'P_PflegeApp', 'R_Entscheidung', [(560, 60), (560, 260)], (566, 150, 52))
-    c.msg('M03', N_NACHFASS, 'S_Nachfassen', 'P_Team3', [(560, 580), (560, 660)], (566, 626, 52))
+    c.msg('M03', N_NACHFASS, 'S_Nachfassen', 'P_Team3', [(560, 660), (560, 800)], (566, 766, 52))
     build(f'{OUT}/T2_Kundenentscheidung.bpmn', c, [p], [('Msg_Kundenentscheidung', 'PflegeApp_Kundenentscheidung_Team2')], HDR)
 
 
@@ -453,11 +470,15 @@ def bestellabwicklung():
                     'oder keine Antwort trotz Nachfassen -> Ersatzoption prüfen -> Ersatz erforderlich oder Keine Bestellung '
                     'möglich (Stiehl Punkt 7). Pflichtpunkt: Sendeaufgabe -> JMS-Queue (Camel/CBR), Antwort über Camel.')
     Y = 240
-    p.add('Start', 'startEvent', 'Bestellung freigegeben', 205, Y, label_w=90,
+    p.add('Start', 'startEvent', 'Bestellung freigegeben', 175, Y, label_w=70,
           listeners=["${execution.setVariable('nachgefasst', false)}"])
-    p.add('S_Bestellung', 'sendTask', 'Bestellung übermitteln', 330, Y, rest=BESTELLUNG, integration=True,
+    p.add('XOR_B', 'exclusiveGateway', '', 230, Y)
+    p.add('S_Bestellung', 'sendTask', 'Bestellung übermitteln', 350, Y, rest=BESTELLUNG, integration=True,
           doc='Per HTTP-Konnektor in die ActiveMQ-Queue Team2_Bestellung_Lieferant (Stiehl 09 F. 19-21); Camel routet '
               'per CBR an den simulierten Lieferdienst. Inhalt = bestellvorschlag plus businessKey und bestellversuch.')
+    p.add('B_Fehler_Bestellung', 'boundaryEvent', FEHLER, 300, 280, attached='S_Bestellung', ev='error', label=(312, 292),
+          label_w=95)
+    p.add('UT_Bestellung', 'userTask', 'Bestellübermittlung prüfen', 330, 400, group=IT, doc=FEHLER_DOC, form=FEHLER_FORM)
     p.add('XOR_W', 'exclusiveGateway', '', 470, Y)
     p.add('R_Antwort', 'receiveTask', 'Bestellantwort empfangen', 590, Y, message='Msg_Bestellantwort', integration=True,
           doc='Antwort des Lieferanten über Camel. bestellantwortStatus: BESTAETIGT oder NICHT_VERFUEGBAR.')
@@ -467,9 +488,13 @@ def bestellabwicklung():
     p.add('End_Bestaetigt', 'endEvent', 'Bestellung bestätigt', 1130, Y, label='right', label_w=70,
           listeners=[ergebnis('bestellabwicklungErgebnis', 'Bestellung bestätigt')])
     p.add('GW_N', 'exclusiveGateway', 'Bereits nachgefasst?', 590, 380, label=(486, 392, 90), label_w=90)
-    p.add('S_Nachfassen', 'sendTask', 'Nachfassen beauftragen', 590, 480, rest=NACHFASSEN_LIEFERANT, integration=True,
+    p.add('XOR_N', 'exclusiveGateway', '', 590, 460)
+    p.add('S_Nachfassen', 'sendTask', 'Nachfassen beauftragen', 590, 560, rest=NACHFASSEN_LIEFERANT, integration=True,
           doc='Kommunikationsauftrag an Team 3. Schnittstelle = Vorschlag.',
           listeners=[("${execution.setVariable('nachgefasst', true)}", 'end')])
+    p.add('B_Fehler_Nachfassen', 'boundaryEvent', FEHLER, 640, 600, attached='S_Nachfassen', ev='error', label=(650, 640),
+          label_w=85)
+    p.add('UT_Nachfassen', 'userTask', 'Nachfassauftrag prüfen', 810, 630, group=IT, doc=FEHLER_DOC, form=FEHLER_FORM)
     p.add('XOR_E', 'exclusiveGateway', '', 740, 380)
     p.add('T_Ersatz', 'serviceTask', 'Ersatzoption prüfen', 880, 380, rest=rest('ersatzoption-pruefen', 'pflegehaushaltId', 'bestellvorschlag', 'anzahlBestellversuche'),
           doc='Gibt es eine hinterlegte, zugelassene Ersatzoption und ist anzahlBestellversuche < 2? Ergebnis ersatzMoeglich. '
@@ -479,7 +504,8 @@ def bestellabwicklung():
           listeners=[ergebnis('bestellabwicklungErgebnis', 'Ersatz erforderlich')])
     p.add('End_KeineBestellung', 'endEvent', 'Keine Bestellung möglich', 1130, 490, label='right', label_w=90,
           listeners=[ergebnis('bestellabwicklungErgebnis', 'Keine Bestellung möglich')])
-    p.flow('F01', 'Start', 'S_Bestellung')
+    p.flow('F01', 'Start', 'XOR_B')
+    p.flow('F19', 'XOR_B', 'S_Bestellung')
     p.flow('F02', 'S_Bestellung', 'XOR_W')
     p.flow('F03', 'XOR_W', 'R_Antwort')
     p.flow('F04', 'R_Antwort', 'GW_A')
@@ -488,8 +514,8 @@ def bestellabwicklung():
            cond="${bestellantwortStatus == 'NICHT_VERFUEGBAR'}", label=(748, 296, 70),
            listeners=[setze('ersatzGrund', 'Produkt nicht verfügbar')])
     p.flow('F07', 'B_Frist', 'GW_N', 'bottom', 'top')
-    p.flow('F08', 'GW_N', 'S_Nachfassen', 'bottom', 'top', name='Nein', cond='${!nachgefasst}', label=(598, 410, 30))
-    p.flow('F09', 'S_Nachfassen', 'XOR_W', 'left', 'bottom', via=[(470, 480)])
+    p.flow('F08', 'GW_N', 'XOR_N', 'bottom', 'top', name='Nein', cond='${!nachgefasst}', label=(598, 410, 30))
+    p.flow('F09', 'S_Nachfassen', 'XOR_W', 'left', 'bottom', via=[(470, 560)])
     p.flow('F10', 'GW_N', 'XOR_E', name='Ja', cond='${nachgefasst}', label=(630, 360, 30),
            listeners=[setze('ersatzGrund', 'Lieferant antwortet nicht')])
     p.flow('F11', 'XOR_E', 'T_Ersatz')
@@ -497,14 +523,19 @@ def bestellabwicklung():
     p.flow('F13', 'GW_Ers', 'End_Ersatz', name='Ja', cond='${ersatzMoeglich}', label=(1050, 360, 30))
     p.flow('F14', 'GW_Ers', 'End_KeineBestellung', 'bottom', 'left', via=[(1020, 490)], name='Nein', cond='${!ersatzMoeglich}',
            label=(1030, 468, 34))
+    p.flow('F15', 'B_Fehler_Bestellung', 'UT_Bestellung', 'bottom', 'top', tgt_off=-30)
+    p.flow('F16', 'UT_Bestellung', 'XOR_B', 'left', 'bottom')
+    p.flow('F17', 'B_Fehler_Nachfassen', 'UT_Nachfassen', 'bottom', 'left')
+    p.flow('F18', 'UT_Nachfassen', 'XOR_N', 'top', 'right')
+    p.flow('F20', 'XOR_N', 'S_Nachfassen', 'bottom', 'top')
     W = 1220
     c = Collab('Collab_T2_Bestellabwicklung')
     c.participant('P_Lieferant', LIEFERANT, 120, 20, W, 60)
-    c.participant('P_Bestellabwicklung', 'Bestellabwicklung - ' + T2, 120, 120, W, 480, process=p.id)
-    c.participant('P_Team3', TEAM3, 120, 640, W, 60)
+    c.participant('P_Bestellabwicklung', 'Bestellabwicklung - ' + T2, 120, 120, W, 580, process=p.id)
+    c.participant('P_Team3', TEAM3, 120, 740, W, 60)
     c.msg('M01', N_BESTELLUNG, 'S_Bestellung', 'P_Lieferant', [(330, 200), (330, 80)], (336, 130, 60))
     c.msg('M02', N_BANTWORT, 'P_Lieferant', 'R_Antwort', [(590, 80), (590, 200)], (596, 130, 60))
-    c.msg('M03', N_NACHFASS, 'S_Nachfassen', 'P_Team3', [(590, 520), (590, 640)], (596, 608, 60))
+    c.msg('M03', N_NACHFASS, 'S_Nachfassen', 'P_Team3', [(590, 600), (590, 740)], (596, 708, 60))
     build(f'{OUT}/T2_Bestellabwicklung.bpmn', c, [p], [('Msg_Bestellantwort', 'Lieferant_Bestellantwort_Team2')], HDR)
 
 
@@ -532,6 +563,9 @@ def lieferpruefung():
     p.add('GW_Klaerung', 'exclusiveGateway', '', 800, 410)
     p.add('S_Klaerung', 'sendTask', 'Klärung beauftragen', 920, 410, rest=KLAERUNG, integration=True,
           doc='Abweichung erfassen, Gegenstelle über Team 3 kontaktieren; Status bleibt offen.')
+    p.add('B_Fehler', 'boundaryEvent', FEHLER, 900, 450, attached='S_Klaerung', ev='error', label=(812, 470), label_w=86)
+    p.add('XOR_K', 'exclusiveGateway', '', 800, 520)
+    p.add('UT_Klaerung', 'userTask', 'Klärungsauftrag prüfen', 800, 620, group=IT, doc=FEHLER_DOC, form=FEHLER_FORM)
     p.add('R_Klaerung', 'receiveTask', 'Klärungsergebnis empfangen', 1080, 410, message='Msg_Klaerungsergebnis',
           integration=True, doc='klaerungsergebnis = NACHLIEFERUNG_BESTAETIGT oder NICHT_GEKLAERT. Schnittstelle = Vorschlag.')
     p.add('B_Klaerung', 'boundaryEvent', 'Klärungsfrist abgelaufen (7 Tage)', 1110, 450, attached='R_Klaerung', ev='timer',
@@ -550,7 +584,7 @@ def lieferpruefung():
     p.flow('F05', 'GW_Korrekt', 'XOR_Ab', name='Richtig geliefert', cond="${lieferbefund == 'RICHTIG'}", label=(830, 260, 90))
     p.flow('F06', 'GW_Korrekt', 'GW_Klaerung', 'bottom', 'top', name='Abweichung festgestellt',
            cond="${lieferbefund != 'RICHTIG'}", label=(808, 330, 70))
-    p.flow('F07', 'B_Versand', 'GW_Klaerung', 'bottom', 'bottom', via=[(300, 500), (800, 500)])
+    p.flow('F07', 'B_Versand', 'XOR_K', 'bottom', 'left', via=[(300, 520)])
     p.flow('F08', 'B_Bestaetigung', 'GW_Klaerung', 'bottom', 'left', via=[(680, 410)])
     p.flow('F09', 'GW_Klaerung', 'S_Klaerung')
     p.flow('F10', 'S_Klaerung', 'R_Klaerung')
@@ -563,17 +597,20 @@ def lieferpruefung():
     p.flow('F15', 'XOR_Ab', 'End_Abgeschlossen')
     p.flow('F16', 'XOR_Ue', 'T_Uebergeben')
     p.flow('F17', 'T_Uebergeben', 'End_Ungeklaert')
+    p.flow('F18', 'B_Fehler', 'UT_Klaerung', 'bottom', 'right')
+    p.flow('F19', 'UT_Klaerung', 'XOR_K', 'top', 'bottom')
+    p.flow('F20', 'XOR_K', 'GW_Klaerung', 'top', 'bottom')
     W = 1560
     c = Collab('Collab_T2_Lieferpruefung')
     c.participant('P_Lieferant', LIEFERANT, 120, 10, W, 50)
     c.participant('P_PflegeApp', APP, 420, 70, W - 300, 50)
-    c.participant('P_Lieferpruefung', 'Lieferprüfung - ' + T2, 120, 160, W, 400, process=p.id)
-    c.participant('P_Team3', TEAM3, 120, 610, W, 60)
+    c.participant('P_Lieferpruefung', 'Lieferprüfung - ' + T2, 120, 160, W, 520, process=p.id)
+    c.participant('P_Team3', TEAM3, 120, 730, W, 60)
     c.msg('M01', N_VERSAND, 'P_Lieferant', 'R_Versand', [(330, 60), (330, 240)], (336, 170, 60))
     c.msg('M02', N_BANFRAGE, 'S_Anfrage', 'P_PflegeApp', [(490, 240), (490, 120)], (496, 170, 76))
     c.msg('M03', N_LBEST, 'P_PflegeApp', 'R_Bestaetigung', [(650, 120), (650, 240)], (656, 170, 70))
-    c.msg('M04', N_KAUFTRAG, 'S_Klaerung', 'P_Team3', [(920, 450), (920, 610)], (926, 580, 60))
-    c.msg('M05', N_KERGEBNIS, 'P_Team3', 'R_Klaerung', [(1040, 610), (1040, 450)], (1046, 580, 60))
+    c.msg('M04', N_KAUFTRAG, 'S_Klaerung', 'P_Team3', [(950, 450), (950, 730)], (956, 700, 60))
+    c.msg('M05', N_KERGEBNIS, 'P_Team3', 'R_Klaerung', [(1040, 730), (1040, 450)], (1046, 700, 60))
     build(f'{OUT}/T2_Lieferpruefung.bpmn', c, [p],
           [('Msg_Versandmeldung', 'Lieferant_Versandmeldung_Team2'),
            ('Msg_Lieferbestaetigung', 'PflegeApp_Lieferbestaetigung_Team2'),
