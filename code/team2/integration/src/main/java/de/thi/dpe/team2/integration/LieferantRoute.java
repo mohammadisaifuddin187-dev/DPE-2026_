@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.spi.IdempotentRepository;
+import org.apache.camel.support.processor.idempotent.MemoryIdempotentRepository;
 
 /**
  * T2-16 Lieferant-Simulation, aufgebaut wie Stiehl Deck 10, Folie 38 und Projektvorgaben (Pflichtpunkte 4 und 5):
@@ -28,6 +30,10 @@ public class LieferantRoute extends RouteBuilder {
     static final Map<String, String> GESAMT = Map.of(
             "Lieferant_Bestellantwort_Team2", "bestellung", "Lieferant_Versandmeldung_Team2", "lieferung");
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** T2-25 doppelte Nachrichten erkennen (Idempotent Receiver): schon zugestellte ereignisIds. Erst nach erfolgreicher
+     *  Zustellung gemerkt, damit eine abgelegte Nachricht (Ordner fehler) erneut geschickt werden kann. */
+    // shortcut: nur im Speicher (letzte 1000), nach Neustart von integration vergessen; dauerhaft wäre ein JDBC-Repository
+    static final IdempotentRepository ZUGESTELLT = MemoryIdempotentRepository.memoryIdempotentRepository(1000);
 
     @Override
     public void configure() {
@@ -45,13 +51,38 @@ public class LieferantRoute extends RouteBuilder {
                         if (body.startsWith("<")) {
                             body = XmlJson.xmlZuJson(body);
                         }
+                        e.setProperty("ereignisId", ereignisId(body));
                         e.getMessage().setHeader(Exchange.HTTP_METHOD, "POST");
                         e.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/json");
                         e.getMessage().setBody(nachricht(queue, body));
                     })
+                    .filter(LieferantRoute::doppelt)
+                        .log("[debug] ⚠ Doppelte Nachricht aus " + queue + " (ereignisId ${exchangeProperty.ereignisId}) verworfen")
+                        .stop()
+                    .end()
                     .log("[debug] POST {{team2.engine.rest-url}}/message ${body}")
                     .to("{{team2.engine.rest-url}}/message")
+                    .process(LieferantRoute::merken)
                     .log("[debug] ✓ Engine HTTP ${header.CamelHttpResponseCode}: " + queue + " zugestellt");
+        }
+    }
+
+    /** ereignisId der Nachricht (Ereignisrahmen 6.5) oder null, wenn der Absender keine mitschickt. */
+    static String ereignisId(String json) throws Exception {
+        JsonNode id = JSON.readTree(json).get("ereignisId");
+        return id == null || id.isNull() ? null : id.asText();
+    }
+
+    /** Nachricht mit dieser ereignisId wurde schon zugestellt. Ohne ereignisId wird nichts erkannt. */
+    static boolean doppelt(Exchange e) {
+        String id = e.getProperty("ereignisId", String.class);
+        return id != null && ZUGESTELLT.contains(id);
+    }
+
+    static void merken(Exchange e) {
+        String id = e.getProperty("ereignisId", String.class);
+        if (id != null) {
+            ZUGESTELLT.add(id);
         }
     }
 

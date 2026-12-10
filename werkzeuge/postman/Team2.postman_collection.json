@@ -28,6 +28,10 @@
     {
       "key": "jobId",
       "value": ""
+    },
+    {
+      "key": "ereignisId",
+      "value": ""
     }
   ],
   "item": [
@@ -555,6 +559,100 @@
             "header": [],
             "url": "{{engine}}/job/{{jobId}}/execute",
             "description": "Führt den Timer sofort aus (HTTP 204). Im Cockpit springt die Instanz an den Rand-Timer: 1. Mal Nachfassen über Team 3 (Queue Team2_Team3_Nachfassauftrag, Stub legt ab), 2. Mal der Abbruchweg."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 Doppelte Nachricht (T2-25 technische Fehler)",
+      "item": [
+        {
+          "name": "Versandmeldung mit neuer ereignisId",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"ereignisId\": \"{{ereignisId}}\",\n  \"sendungsnummer\": \"DHL-00340434161234\",\n  \"lieferdatum\": \"2026-12-10\",\n  \"packungen\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Lieferant_Versandmeldung_Team2?type=queue",
+            "description": "Wie '3 / Versandmeldung', aber mit ereignisId (Ereignisrahmen 6.5). Vor dem Senden wird eine neue ereignisId erzeugt. Camel stellt zu und merkt sich die ereignisId."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// neue ereignisId für diese Versandmeldung, die zweite Anfrage im Ordner schickt dieselbe noch einmal",
+                  "pm.collectionVariables.set('ereignisId', pm.variables.replaceIn('{{$guid}}'));",
+                  "console.log('ereignisId', pm.collectionVariables.get('ereignisId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dieselbe Versandmeldung noch einmal (Duplikat)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"ereignisId\": \"{{ereignisId}}\",\n  \"sendungsnummer\": \"DHL-00340434161234\",\n  \"lieferdatum\": \"2026-12-10\",\n  \"packungen\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Lieferant_Versandmeldung_Team2?type=queue",
+            "description": "Gleiche ereignisId wie die Anfrage davor (z. B. weil der Lieferant nach einem Zeitüberschreitungsfehler erneut sendet). Camel erkennt das Duplikat und verwirft es: im Log 'Doppelte Nachricht ... verworfen', die Instanz bleibt unverändert, nichts in camel-daten/fehler."
           }
         }
       ]

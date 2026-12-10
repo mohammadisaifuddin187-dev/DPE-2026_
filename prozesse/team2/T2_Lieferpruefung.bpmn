@@ -23,8 +23,11 @@
 <bpmn:exclusiveGateway id="GW_Korrekt" name="Lieferung korrekt?"><bpmn:incoming>F04</bpmn:incoming><bpmn:outgoing>F05</bpmn:outgoing><bpmn:outgoing>F06</bpmn:outgoing></bpmn:exclusiveGateway>
 <bpmn:exclusiveGateway id="XOR_Ab" name=""><bpmn:incoming>F05</bpmn:incoming><bpmn:incoming>F12</bpmn:incoming><bpmn:outgoing>F15</bpmn:outgoing></bpmn:exclusiveGateway>
 <bpmn:endEvent id="End_Abgeschlossen" name="Lieferung abgeschlossen"><bpmn:extensionElements><camunda:executionListener expression="${execution.setVariable('lieferpruefungErgebnis', 'Lieferung abgeschlossen')}" event="start" /></bpmn:extensionElements><bpmn:incoming>F15</bpmn:incoming></bpmn:endEvent>
-<bpmn:exclusiveGateway id="GW_Klaerung" name=""><bpmn:incoming>F06</bpmn:incoming><bpmn:incoming>F07</bpmn:incoming><bpmn:incoming>F08</bpmn:incoming><bpmn:outgoing>F09</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:exclusiveGateway id="GW_Klaerung" name=""><bpmn:incoming>F06</bpmn:incoming><bpmn:incoming>F08</bpmn:incoming><bpmn:incoming>F20</bpmn:incoming><bpmn:outgoing>F09</bpmn:outgoing></bpmn:exclusiveGateway>
 <bpmn:sendTask id="S_Klaerung" name="Klärung beauftragen" camunda:asyncBefore="true"><bpmn:documentation>Abweichung erfassen, Gegenstelle über Team 3 kontaktieren; Status bleibt offen.</bpmn:documentation><bpmn:extensionElements><camunda:failedJobRetryTimeCycle>R3/PT10S</camunda:failedJobRetryTimeCycle><camunda:connector><camunda:inputOutput><camunda:inputParameter name="url">http://localhost:8161/api/message/Team2_Team3_Klaerungsauftrag?type=queue</camunda:inputParameter><camunda:inputParameter name="method">POST</camunda:inputParameter><camunda:inputParameter name="headers"><camunda:map><camunda:entry key="Content-Type">application/json</camunda:entry><camunda:entry key="Authorization"><camunda:script scriptFormat="JavaScript">var System = Java.type("java.lang.System"); var Base64 = Java.type("java.util.Base64"); var benutzer = System.getenv("ACTIVEMQ_USER") || "admin"; var passwort = System.getenv("ACTIVEMQ_PASSWORD") || ""; var utf8 = unescape(encodeURIComponent(benutzer + ":" + passwort)); var bytes = []; for (var i = 0; i &lt; utf8.length; i++) { var c = utf8.charCodeAt(i); bytes.push(c &gt; 127 ? c - 256 : c); } "Basic " + Base64.getEncoder().encodeToString(Java.to(bytes, "byte[]"));</camunda:script></camunda:entry></camunda:map></camunda:inputParameter><camunda:inputParameter name="payload"><camunda:script scriptFormat="JavaScript">function wert(n) { var x = execution.getVariable(n); return (x == null || typeof x === "string" || typeof x === "number" || typeof x === "boolean") ? x : String(x); } JSON.stringify({ereignistyp: "Klaerung Lieferung", quelle: "Team 2 Materialversorgung", schemaVersion: "0.1-Vorschlag", businessKey: execution.getProcessBusinessKey(), prozessinstanzId: execution.getProcessInstanceId(), elementId: execution.getCurrentActivityId(), pflegehaushaltId: wert("pflegehaushaltId"), vorgangId: wert("vorgangId"), ereignisId: String(Java.type("java.util.UUID").randomUUID()), zeitpunkt: new Date().toISOString(), korrelationsId: execution.getProcessBusinessKey(), nutzdaten: {bestellung: wert("bestellung"), lieferung: wert("lieferung"), lieferbefund: wert("lieferbefund")}});</camunda:script></camunda:inputParameter><camunda:outputParameter name="t2Status">${statusCode}</camunda:outputParameter><camunda:outputParameter name="t2Antwort">${response}</camunda:outputParameter></camunda:inputOutput><camunda:connectorId>http-connector</camunda:connectorId></camunda:connector><camunda:executionListener event="end"><camunda:script scriptFormat="JavaScript" resource="deployment://t2_antwort_uebernehmen.js" /></camunda:executionListener></bpmn:extensionElements><bpmn:incoming>F09</bpmn:incoming><bpmn:outgoing>F10</bpmn:outgoing></bpmn:sendTask>
+<bpmn:boundaryEvent id="B_Fehler" name="Übermittlung fehlgeschlagen" attachedToRef="S_Klaerung"><bpmn:outgoing>F18</bpmn:outgoing><bpmn:errorEventDefinition id="B_Fehler_Def" errorRef="Error_Uebermittlung" camunda:errorMessageVariable="t2Fehler" /></bpmn:boundaryEvent>
+<bpmn:exclusiveGateway id="XOR_K" name=""><bpmn:incoming>F07</bpmn:incoming><bpmn:incoming>F19</bpmn:incoming><bpmn:outgoing>F20</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:userTask id="UT_Klaerung" name="Klärungsauftrag prüfen" camunda:candidateGroups="itbetrieb"><bpmn:documentation>Technischer Fehler: ActiveMQ hat die Nachricht auch beim 3. Versuch abgelehnt (HTTP-Status nicht 2xx). Der IT-Betrieb behebt die Ursache (z. B. Zugangsdaten, Queue) und schließt die Aufgabe ab; danach wird erneut gesendet.</bpmn:documentation><bpmn:extensionElements><camunda:formData><camunda:formField id="t2Fehler" label="Fehlermeldung" type="string"><camunda:validation><camunda:constraint name="readonly" /></camunda:validation></camunda:formField></camunda:formData></bpmn:extensionElements><bpmn:incoming>F18</bpmn:incoming><bpmn:outgoing>F19</bpmn:outgoing></bpmn:userTask>
 <bpmn:receiveTask id="R_Klaerung" name="Klärungsergebnis empfangen" messageRef="Msg_Klaerungsergebnis"><bpmn:documentation>klaerungsergebnis = NACHLIEFERUNG_BESTAETIGT oder NICHT_GEKLAERT. Schnittstelle = Vorschlag.</bpmn:documentation><bpmn:incoming>F10</bpmn:incoming><bpmn:outgoing>F11</bpmn:outgoing></bpmn:receiveTask>
 <bpmn:boundaryEvent id="B_Klaerung" name="Klärungsfrist abgelaufen (7 Tage)" attachedToRef="R_Klaerung"><bpmn:documentation>Projektannahme (nicht von Stiehl vorgegeben, im Integrationskreis bestätigen): Sicherheitsfrist Klärung 7 Tage.</bpmn:documentation><bpmn:outgoing>F14</bpmn:outgoing><bpmn:timerEventDefinition id="B_Klaerung_Def"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P7D</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:boundaryEvent>
 <bpmn:exclusiveGateway id="GW_Geklaert" name="Nachlieferung bestätigt?"><bpmn:incoming>F11</bpmn:incoming><bpmn:outgoing>F12</bpmn:outgoing><bpmn:outgoing>F13</bpmn:outgoing></bpmn:exclusiveGateway>
@@ -37,7 +40,7 @@
 <bpmn:sequenceFlow id="F04" sourceRef="R_Bestaetigung" targetRef="GW_Korrekt"></bpmn:sequenceFlow>
 <bpmn:sequenceFlow id="F05" sourceRef="GW_Korrekt" targetRef="XOR_Ab" name="Richtig geliefert"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${lieferbefund == 'RICHTIG'}</bpmn:conditionExpression></bpmn:sequenceFlow>
 <bpmn:sequenceFlow id="F06" sourceRef="GW_Korrekt" targetRef="GW_Klaerung" name="Abweichung festgestellt"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${lieferbefund != 'RICHTIG'}</bpmn:conditionExpression></bpmn:sequenceFlow>
-<bpmn:sequenceFlow id="F07" sourceRef="B_Versand" targetRef="GW_Klaerung"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="F07" sourceRef="B_Versand" targetRef="XOR_K"></bpmn:sequenceFlow>
 <bpmn:sequenceFlow id="F08" sourceRef="B_Bestaetigung" targetRef="GW_Klaerung"></bpmn:sequenceFlow>
 <bpmn:sequenceFlow id="F09" sourceRef="GW_Klaerung" targetRef="S_Klaerung"></bpmn:sequenceFlow>
 <bpmn:sequenceFlow id="F10" sourceRef="S_Klaerung" targetRef="R_Klaerung"></bpmn:sequenceFlow>
@@ -48,15 +51,19 @@
 <bpmn:sequenceFlow id="F15" sourceRef="XOR_Ab" targetRef="End_Abgeschlossen"></bpmn:sequenceFlow>
 <bpmn:sequenceFlow id="F16" sourceRef="XOR_Ue" targetRef="T_Uebergeben"></bpmn:sequenceFlow>
 <bpmn:sequenceFlow id="F17" sourceRef="T_Uebergeben" targetRef="End_Ungeklaert"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="F18" sourceRef="B_Fehler" targetRef="UT_Klaerung"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="F19" sourceRef="UT_Klaerung" targetRef="XOR_K"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="F20" sourceRef="XOR_K" targetRef="GW_Klaerung"></bpmn:sequenceFlow>
 </bpmn:process>
 <bpmn:message id="Msg_Versandmeldung" name="Lieferant_Versandmeldung_Team2" />
 <bpmn:message id="Msg_Lieferbestaetigung" name="PflegeApp_Lieferbestaetigung_Team2" />
 <bpmn:message id="Msg_Klaerungsergebnis" name="Team3_Klaerungsergebnis_Team2" />
+<bpmn:error id="Error_Uebermittlung" name="Übermittlung fehlgeschlagen" errorCode="T2_UEBERMITTLUNG" />
 <bpmndi:BPMNDiagram id="BPMNDiagram_1"><bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collab_T2_Lieferpruefung">
 <bpmndi:BPMNShape id="P_Lieferant_di" bpmnElement="P_Lieferant" isHorizontal="true"><dc:Bounds x="120" y="10" width="1560" height="50" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="P_PflegeApp_di" bpmnElement="P_PflegeApp" isHorizontal="true"><dc:Bounds x="420" y="70" width="1260" height="50" /></bpmndi:BPMNShape>
-<bpmndi:BPMNShape id="P_Lieferpruefung_di" bpmnElement="P_Lieferpruefung" isHorizontal="true"><dc:Bounds x="120" y="160" width="1560" height="400" /></bpmndi:BPMNShape>
-<bpmndi:BPMNShape id="P_Team3_di" bpmnElement="P_Team3" isHorizontal="true"><dc:Bounds x="120" y="610" width="1560" height="60" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="P_Lieferpruefung_di" bpmnElement="P_Lieferpruefung" isHorizontal="true"><dc:Bounds x="120" y="160" width="1560" height="520" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="P_Team3_di" bpmnElement="P_Team3" isHorizontal="true"><dc:Bounds x="120" y="730" width="1560" height="60" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="187" y="262" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="160" y="302" width="90" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="R_Versand_di" bpmnElement="R_Versand"><dc:Bounds x="260" y="240" width="140" height="80" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="B_Versand_di" bpmnElement="B_Versand"><dc:Bounds x="282" y="302" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="196" y="330" width="96" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
@@ -68,6 +75,9 @@
 <bpmndi:BPMNShape id="End_Abgeschlossen_di" bpmnElement="End_Abgeschlossen"><dc:Bounds x="1582" y="262" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1560" y="302" width="80" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="GW_Klaerung_di" bpmnElement="GW_Klaerung" isMarkerVisible="true"><dc:Bounds x="775" y="385" width="50" height="50" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="S_Klaerung_di" bpmnElement="S_Klaerung"><dc:Bounds x="850" y="370" width="140" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="B_Fehler_di" bpmnElement="B_Fehler"><dc:Bounds x="882" y="432" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="812" y="470" width="86" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="XOR_K_di" bpmnElement="XOR_K" isMarkerVisible="true"><dc:Bounds x="775" y="495" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="UT_Klaerung_di" bpmnElement="UT_Klaerung"><dc:Bounds x="730" y="580" width="140" height="80" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="R_Klaerung_di" bpmnElement="R_Klaerung"><dc:Bounds x="1010" y="370" width="140" height="80" /></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="B_Klaerung_di" bpmnElement="B_Klaerung"><dc:Bounds x="1092" y="432" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1120" y="460" width="90" height="42" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="GW_Geklaert_di" bpmnElement="GW_Geklaert" isMarkerVisible="true"><dc:Bounds x="1175" y="385" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1108" y="350" width="86" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
@@ -80,7 +90,7 @@
 <bpmndi:BPMNEdge id="F04_di" bpmnElement="F04"><di:waypoint x="720" y="280" /><di:waypoint x="775" y="280" /></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="F05_di" bpmnElement="F05"><di:waypoint x="825" y="280" /><di:waypoint x="1175" y="280" /><bpmndi:BPMNLabel><dc:Bounds x="830" y="260" width="90" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="F06_di" bpmnElement="F06"><di:waypoint x="800" y="305" /><di:waypoint x="800" y="385" /><bpmndi:BPMNLabel><dc:Bounds x="808" y="330" width="70" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-<bpmndi:BPMNEdge id="F07_di" bpmnElement="F07"><di:waypoint x="300" y="338" /><di:waypoint x="300" y="500" /><di:waypoint x="800" y="500" /><di:waypoint x="800" y="435" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="F07_di" bpmnElement="F07"><di:waypoint x="300" y="338" /><di:waypoint x="300" y="520" /><di:waypoint x="775" y="520" /></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="F08_di" bpmnElement="F08"><di:waypoint x="680" y="338" /><di:waypoint x="680" y="410" /><di:waypoint x="775" y="410" /></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="F09_di" bpmnElement="F09"><di:waypoint x="825" y="410" /><di:waypoint x="850" y="410" /></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10"><di:waypoint x="990" y="410" /><di:waypoint x="1010" y="410" /></bpmndi:BPMNEdge>
@@ -91,10 +101,13 @@
 <bpmndi:BPMNEdge id="F15_di" bpmnElement="F15"><di:waypoint x="1225" y="280" /><di:waypoint x="1582" y="280" /></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="F16_di" bpmnElement="F16"><di:waypoint x="1365" y="410" /><di:waypoint x="1390" y="410" /></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="F17_di" bpmnElement="F17"><di:waypoint x="1530" y="410" /><di:waypoint x="1582" y="410" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="F18_di" bpmnElement="F18"><di:waypoint x="900" y="468" /><di:waypoint x="900" y="620" /><di:waypoint x="870" y="620" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="F19_di" bpmnElement="F19"><di:waypoint x="800" y="580" /><di:waypoint x="800" y="545" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="F20_di" bpmnElement="F20"><di:waypoint x="800" y="495" /><di:waypoint x="800" y="435" /></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="M01_di" bpmnElement="M01"><di:waypoint x="330" y="60" /><di:waypoint x="330" y="240" /><bpmndi:BPMNLabel><dc:Bounds x="336" y="170" width="60" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="M02_di" bpmnElement="M02"><di:waypoint x="490" y="240" /><di:waypoint x="490" y="120" /><bpmndi:BPMNLabel><dc:Bounds x="496" y="170" width="76" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
 <bpmndi:BPMNEdge id="M03_di" bpmnElement="M03"><di:waypoint x="650" y="120" /><di:waypoint x="650" y="240" /><bpmndi:BPMNLabel><dc:Bounds x="656" y="170" width="70" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-<bpmndi:BPMNEdge id="M04_di" bpmnElement="M04"><di:waypoint x="920" y="450" /><di:waypoint x="920" y="610" /><bpmndi:BPMNLabel><dc:Bounds x="926" y="580" width="60" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-<bpmndi:BPMNEdge id="M05_di" bpmnElement="M05"><di:waypoint x="1040" y="610" /><di:waypoint x="1040" y="450" /><bpmndi:BPMNLabel><dc:Bounds x="1046" y="580" width="60" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="M04_di" bpmnElement="M04"><di:waypoint x="950" y="450" /><di:waypoint x="950" y="730" /><bpmndi:BPMNLabel><dc:Bounds x="956" y="700" width="60" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="M05_di" bpmnElement="M05"><di:waypoint x="1040" y="730" /><di:waypoint x="1040" y="450" /><bpmndi:BPMNLabel><dc:Bounds x="1046" y="700" width="60" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
 </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
 </bpmn:definitions>

@@ -44,6 +44,13 @@ Team 3 simulieren wir selbst (Stiehl: erst die eigenen Prozesse durchlaufen lass
 
 Ordner 7 klappt bei jeder Frist (Kundenentscheidung, Bestellantwort, Versandmeldung, Lieferbestätigung, Klärung). Lokal sollte nur eine Instanz laufen.
 
+## Technische Fehler (T2-25, ca. 10 Minuten)
+
+**Doppelte Nachricht:** Happy Path bis „Versandmeldung empfangen“, dann statt `3 / Versandmeldung` den Ordner `8 …` der Reihe nach: `Versandmeldung mit neuer ereignisId` → `Dieselbe Versandmeldung noch einmal (Duplikat)`. Erwartet im Log von `integration`: `⚠ Doppelte Nachricht aus Lieferant_Versandmeldung_Team2 (ereignisId …) verworfen`. Die Instanz wartet weiter auf „Lieferbestätigung empfangen“, in `camel-daten/fehler/` kommt nichts dazu. Camel erkennt Duplikate an der `ereignisId` (Ereignisrahmen 6.5), auch beim Klärungsergebnis von Team 3. Nachrichten ohne `ereignisId` gehen immer durch.
+
+**Übermittlung fehlgeschlagen:** ActiveMQ lehnt die Nachricht ab (z. B. falsches Passwort, HTTP 401). Lokal: `~/Desktop/DPE/dpe.sh amq-sperren` (tauscht das admin-Passwort im Container). Dann `1 / Start`: „Bestellung übermitteln“ versucht es 3-mal (je 10 s), danach geht der Prozess über die Error-Boundary „Übermittlung fehlgeschlagen“ zur Aufgabe „Bestellübermittlung prüfen“ (Tasklist, Gruppe `itbetrieb`, mit Fehlermeldung). `dpe.sh amq-freigeben`, Aufgabe abschließen → die Bestellung geht erneut raus, weiter wie im Happy Path. Genauso bei „Nachfassen beauftragen“ (2×) und „Klärung beauftragen“.
+Ist ActiveMQ gar nicht erreichbar (Container aus), wirft schon der HTTP-Konnektor: dann bleibt es bei 3 Wiederholungen und einem Incident im Cockpit (dort nach dem Start von ActiveMQ „Retry“).
+
 ## Wenn etwas nicht klappt
 
 | Was du siehst | Ursache |

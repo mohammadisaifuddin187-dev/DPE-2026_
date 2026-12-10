@@ -51,12 +51,20 @@ public class Team3Route extends RouteBuilder {
         from("activemq:queue:" + ERGEBNIS).routeId("t2-" + ERGEBNIS)
                 .log("[debug] Team 3: Nachricht aus " + ERGEBNIS + " gelesen: ${body}")
                 .process(e -> {
+                    String body = e.getMessage().getBody(String.class);
+                    e.setProperty("ereignisId", LieferantRoute.ereignisId(body));
                     e.getMessage().setHeader(Exchange.HTTP_METHOD, "POST");
                     e.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/json");
-                    e.getMessage().setBody(LieferantRoute.nachricht(ERGEBNIS, e.getMessage().getBody(String.class)));
+                    e.getMessage().setBody(LieferantRoute.nachricht(ERGEBNIS, body));
                 })
+                // T2-25: doppelte Nachrichten über ereignisId erkennen, wie beim Lieferanten
+                .filter(LieferantRoute::doppelt)
+                    .log("[debug] ⚠ Doppelte Nachricht aus " + ERGEBNIS + " (ereignisId ${exchangeProperty.ereignisId}) verworfen")
+                    .stop()
+                .end()
                 .log("[debug] POST {{team2.engine.rest-url}}/message ${body}")
                 .to("{{team2.engine.rest-url}}/message")
+                .process(LieferantRoute::merken)
                 .log("[debug] ✓ Engine HTTP ${header.CamelHttpResponseCode}: " + ERGEBNIS + " zugestellt");
     }
 }

@@ -418,12 +418,15 @@ def einrichten():
     neu = list((r.get("deployedProcessDefinitions") or {}).values()) + list((r.get("deployedDecisionDefinitions") or {}).values())
     print(f"Deployment: {len(dateien)} Dateien aus {ordner}")
     print("  neu deployt: " + (", ".join(f"{d['key']} v{d['version']}" for d in neu) if neu else "nichts (unverändert, schon aktuell)"))
-    if not any(g["id"] == "pruefstelle" for g in call("GET", "/group")):
-        call("POST", "/group/create", {"id": "pruefstelle", "name": "Prüfstelle Team 2", "type": "WORKFLOW"})
-        print("  Gruppe 'pruefstelle' angelegt")
-    if not any(g["id"] == "pruefstelle" for g in call("GET", "/group?member=demo")):
-        call("PUT", "/group/pruefstelle/members/demo")
-        print("  Benutzer demo zur Gruppe 'pruefstelle' hinzugefügt (sieht 'Grenzfall prüfen' unter 'My Group Tasks')")
+    # pruefstelle: "Grenzfall prüfen"; itbetrieb: "... prüfen" nach einem Übermittlungsfehler (T2-25)
+    for gid, gname, aufgabe in (("pruefstelle", "Prüfstelle Team 2", "Grenzfall prüfen"),
+                                ("itbetrieb", "IT-Betrieb Team 2", "Übermittlung prüfen")):
+        if not any(g["id"] == gid for g in call("GET", "/group")):
+            call("POST", "/group/create", {"id": gid, "name": gname, "type": "WORKFLOW"})
+            print(f"  Gruppe '{gid}' angelegt")
+        if not any(g["id"] == gid for g in call("GET", "/group?member=demo")):
+            call("PUT", f"/group/{gid}/members/demo")
+            print(f"  Benutzer demo zur Gruppe '{gid}' hinzugefügt (sieht '{aufgabe}' unter 'My Group Tasks')")
     print(f"{GRUEN}Fertig eingerichtet.{AUS} Weiter mit:  {CMD} start")
 
 def starten(art):
