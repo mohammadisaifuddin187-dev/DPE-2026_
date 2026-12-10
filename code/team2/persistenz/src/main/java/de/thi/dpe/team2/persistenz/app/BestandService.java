@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -23,8 +24,12 @@ public class BestandService {
     @Inject
     VersorgungsprofilRepository profile;
 
-    /** Ergebnis einer gespeicherten Meldung; der Mindestbestand wird für den Prozessstart gebraucht. */
-    public record Gespeichert(Long bestandId, int menge, int mindestbestand) {
+    /**
+     * Ergebnis einer gespeicherten Meldung. Den Mindestbestand braucht der Prozessstart, Zeitpunkt und
+     * Verbrauchsannahme das Bestandsereignis für Esper (T2-37).
+     */
+    public record Gespeichert(Long bestandId, int menge, int mindestbestand, LocalDateTime zeitpunkt,
+                              BigDecimal verbrauchProTag) {
     }
 
     /**
@@ -48,7 +53,7 @@ public class BestandService {
         b.herkunft = Bestand.HERKUNFT_APP;
         bestaende.persist(b);
 
-        return new Gespeichert(b.id, menge, profil.mindestbestand);
+        return new Gespeichert(b.id, menge, profil.mindestbestand, b.zeitpunkt, profil.verbrauchProTag);
     }
 
     public Optional<Bestand> aktuell(String pflegehaushaltId, String produktId) {

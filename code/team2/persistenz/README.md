@@ -48,7 +48,37 @@ Antworten:
 
 An die Engine gehen: Business Key `PH-0001:TP-M` sowie `pflegehaushaltId`, `produktId`, `bestandMenge`, `mindestbestand`.
 
+## Bestandsereignisse für Esper (T2-37)
+
+Nach dem Speichern legt `POST /bestand` ein Ereignis in die Queue `Team2_Bestandsereignis_Esper`. Dort liest es das
+Modul `eventing` (T2-18) und prüft mit Esper auf einen Verbrauchssprung. Format wie in `eventing/README.md` abgestimmt:
+
+```json
+{"pflegehaushaltId":"PH-0001","produktId":"TP-M","menge":25,"zeitpunkt":"2026-12-10T19:30:00","verbrauchProTag":4.00}
+```
+
+Gesendet wird per JMS wie in Stiehls Beispiel (Deck 09, Folien 11–13), `PERSISTENT` wie im Modul `eventing`
+(`BestandsereignisQueue`). Ist ActiveMQ nicht erreichbar, bleibt die Meldung gültig und der Prozess startet trotzdem;
+die Antwort enthält dann `"ereignisGesendet": false`, und im Log steht eine Warnung.
+
+Testen (ActiveMQ läuft, siehe `integration/README.md`):
+
+```bash
+export ACTIVEMQ_USER=admin ACTIVEMQ_PASSWORD=<lokal>
+curl -i -X POST http://localhost:8093/bestand \
+  -H "Content-Type: application/json" \
+  -d '{"pflegehaushaltId":"PH-0001","produktId":"TP-M","menge":25}'
+```
+
+Erwartet: `"ereignisGesendet": true` in der Antwort. In der ActiveMQ-Konsole (http://localhost:8161/admin → Queues)
+steht bei `Team2_Bestandsereignis_Esper` eine Nachricht mehr. Läuft das Modul `eventing`, steht in dessen Log
+„Bestandsereignis: {…}“.
+
+Unit-Test für das Format: `cd code/team2 && mvn -pl persistenz -am test`.
+
+Noch nicht dabei: Bestandsänderungen durch die Fortschreibung nach einer Lieferung (`prozesslogik`,
+„Bestand und Verbrauch fortschreiben“). Ob die Esper-Regel auch diese Ereignisse braucht, kläre ich mit Mohammed.
+
 ## Offen (Sprint 2)
 - T2-05: nach jeder Bestandsänderung `POST /condition` (bedingter Start)
-- T2-12: App-Simulation für Kundenentscheidung und Lieferbestätigung
-- Abstimmung mit Saifudin: Die vorläufigen Entities im Modul `prozesslogik` durch dieses Modul ersetzen.
+- T2-12: App-Antworten (Kundenentscheidung, Lieferbestätigung) über Queue und Camel
