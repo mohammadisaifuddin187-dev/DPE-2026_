@@ -15,7 +15,7 @@
 1. Postman öffnen → **Import** → Datei `werkzeuge/postman/Team2.postman_collection.json`.
 2. Die Variablen stehen in der Collection (Reiter **Variables**): `engine`, `activemq`, `activemqUser` / `activemqPasswort` (lokal `admin` / `admin`), `businessKey` (`PH-0001:TP-M`).
 
-Laufen müssen: CIB seven (Modelle deployt, z. B. `python3 werkzeuge/pfade/pfad.py einrichten`), MySQL, ActiveMQ, `prozesslogik`, `benachrichtigung` und `integration` (Camel).
+Laufen müssen: CIB seven (Modelle deployt, z. B. `python3 werkzeuge/pfade/pfad.py einrichten`), MySQL, ActiveMQ, `prozesslogik`, `benachrichtigung` und `integration` (Camel); für die Bestandsmeldung über die App zusätzlich `persistenz`.
 
 ## Happy Path (ca. 5 Minuten)
 
@@ -32,6 +32,20 @@ Bestand vorher auf 30 setzen (dann wird bestellt).
 **Ersatz-Pfad:** Bei Schritt 2 `Bestellantwort NICHT_VERFUEGBAR` → das Ersatzprodukt braucht die Zustimmung der Pflegeperson → `Kundenentscheidung FREIGEBEN` → zweite Bestellung (`TP-M-PLUS`, `bestellversuch` 2) → weiter mit Schritt 2.
 
 **Nur Camel testen (ohne Prozess):** Ordner `2 …`: LF-0001 → XML-Datei, LF-0002 → JSON-Datei, unbekannt → `abgelehnt`.
+
+## Pflege-App (T2-12, Erion)
+
+Ordner `4 Pflege-App antwortet (T2-12, über Queue und Camel)`: Die Antworten gehen in die Queues
+`PflegeApp_Kundenentscheidung_Team2` bzw. `PflegeApp_Lieferbestaetigung_Team2`, Camel (`integration`) stellt sie per
+`POST /message` zu. Zugeordnet wird über die `vorgangId`:
+
+1. `vorgangId holen (1/2)` und `(2/2)` ausführen. Die `vorgangId` des laufenden Vorgangs steht danach in den
+   Collection-Variablen. **Bei jedem neuen Vorgang neu holen**, sonst passt sie nicht (Nachricht landet in
+   `camel-daten/fehler/`). Ist die Variable leer, ordnet Camel über `businessKey` zu.
+2. Dann die gewünschte Antwort schicken, z. B. `Kundenentscheidung FREIGEBEN` oder `Lieferbestätigung RICHTIG`.
+
+Bestand über die App melden: `1 … / Bestand melden über die Pflege-App (Queue → Camel → persistenz, T2-12)`. Dafür muss
+zusätzlich `persistenz` laufen (Port 8093). Ohne Camel geht es weiter direkt an die Engine: Ordner `4b`.
 
 ## Team 3 (T2-17, ca. 5 Minuten je Weg)
 

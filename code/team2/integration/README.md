@@ -204,6 +204,36 @@ Wie Projektvorgaben Pflichtpunkt 4 und 5 und Deck 10, Folie 38: Der simulierte L
 - Nachricht ohne wartende Instanz → HTTP 400 → Datei in `camel-daten/fehler/`.
 - `LieferantRouteTest`: 3 Tests (JSON, XML, ohne Business Key), Modul insgesamt 6 Tests grün.
 
+## Pflege-App → Team 2 (T2-12)
+
+> Verantwortlich: Erion Kelmendi (`PflegeAppEingangRoute.java`, `PflegeAppEingangRouteTest.java`)
+
+Wie die Lieferant-Simulation: Die simulierte Pflege-App schreibt per **Postman** in eine Queue, Camel liest sie und gibt
+sie an Team 2 weiter (Stiehl Deck 07, Folien 35 und 38). Queue-Name = Nachrichtenname im BPMN. Die Route liegt beim
+Empfänger, also bei Team 2 (Deck 07, Folie 42).
+
+| Queue | Ziel | Inhalt (Beispiel) |
+|---|---|---|
+| `PflegeApp_Kundenentscheidung_Team2` | `POST /engine-rest/message` → „Kundenentscheidung empfangen“ (`T2_Kundenentscheidung`) | `{"vorgangId":"VG-T2-…","entscheidung":"FREIGEBEN","kommentar":"passt so"}` |
+| `PflegeApp_Lieferbestaetigung_Team2` | `POST /engine-rest/message` → „Lieferbestätigung empfangen“ (`T2_Lieferpruefung`) | `{"vorgangId":"VG-T2-…","lieferbefund":"RICHTIG"}` |
+| `PflegeApp_Bestandsmeldung_Team2` | `POST /bestand` im Dienst `persistenz` (Port 8093) | `{"pflegehaushaltId":"PH-0001","produktId":"TP-M","menge":25}` |
+
+- **Zuordnung:** über die `vorgangId` als Korrelationsschlüssel (T2-35). So landet eine verspätete Antwort auf eine
+  alte Anfrage nicht im neuen Vorgang mit demselben Business Key. Fehlt die `vorgangId`, wird über `businessKey`
+  zugeordnet.
+- **Prüfung vorab:** `entscheidung` muss `FREIGEBEN`, `AENDERN`, `ABLEHNEN` oder `AUFSCHIEBEN` sein, `lieferbefund`
+  `RICHTIG`, `TEILWEISE`, `FALSCH` oder `NICHT_GELIEFERT` (wie die Bedingungen an den Gateways). Alle übrigen Felder
+  (z. B. `kommentar`, `bemerkung`) werden Prozessvariablen.
+- **Bestandsmeldung:** Camel prüft nur, dass `pflegehaushaltId`, `produktId` und eine ganze Zahl `menge` da sind,
+  und reicht genau diese drei Felder an `persistenz` weiter. Speichern, Esper-Ereignis (T2-37) und den Start
+  (T2-05) erledigt `persistenz` („smart endpoints and dumb pipes“, Deck 06 Microservices, Folie 15).
+- **Fehler:** Ungültige Nachricht, keine wartende Instanz (HTTP 400) oder Dienst nicht erreichbar → Datei
+  `camel-daten/fehler/pflegeapp-….txt`. Doppelte Nachrichten mit gleicher `ereignisId` werden verworfen (T2-25).
+- **Testen:** Postman-Collection, Ordner „4 Pflege-App antwortet (T2-12, über Queue und Camel)“. Die `vorgangId`
+  holen die zwei Anfragen „vorgangId holen“ aus der Engine und speichern sie in der Collection.
+- `PflegeAppEingangRouteTest`: 7 Tests (Zuordnung über vorgangId und Business Key, ungültige Werte,
+  Bestandsmeldung, Duplikat).
+
 ## T2-17 Team 3 (Stub + Rückweg)
 
 Stiehl: erst die eigenen Prozesse durchlaufen lassen, die anderen Teams selbst simulieren. Aufbau wie T2-16 und die Team-1-Simulation.
