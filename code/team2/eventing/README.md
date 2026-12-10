@@ -2,11 +2,24 @@
 
 > Verantwortlich: Mohammed
 >
-> **Status:** Regel und Kette gebaut, mit ActiveMQ und CIB seven 3.0.0 und einem Wegwerf-Prozess getestet (03.12.2026). Die Quelle der Ereignisse (T2-37, Erion) und der Empfang im BPMN (Saifudin) fehlen noch.
+> **Status:** Regel und Kette gebaut. Empfang im BPMN: eigener Prozess `T2_Verbrauchssprung` (Vorschlag, siehe unten). Die Quelle der Ereignisse (T2-37, Erion) fehlt noch.
 
 ## Ablauf
 
-Queue `Team2_Bestandsereignis_Esper` → Camel → **Esper** → Queue `Esper_Verbrauchssprung_Team2` → Camel → `POST /engine-rest/message`
+Queue `Team2_Bestandsereignis_Esper` → Camel → **Esper** → Queue `Esper_Verbrauchssprung_Team2` → Camel → `POST /engine-rest/message` → Prozess **`T2_Verbrauchssprung`**
+
+## Empfang im BPMN (Vorschlag zu T2-18)
+
+Der Widerspruch: Folie 39 (Deck 10) zeigt ein Nachrichten-Startereignis, T2-004 (Feedback Stiehl, Runde 1) schließt einen Esper-Start aus.
+
+Lösung: Esper startet **nicht den Hauptprozess**, sondern einen eigenen Prozess wie den „Temperature Alert Process“ auf Folie 39:
+
+Nachrichten-Start „Verbrauchssprung erkannt“ → Regelaufgabe „Verbrauchssprung bewerten“ (`T2_Verbrauchssprung.dmn`) → XOR → „Versorgungsprofil prüfen“ (ab 1,5-fach) oder „Beim Pflegehaushalt nachfragen“ (ab 2-fach) → getrennte Enden.
+
+- T2-004 bleibt gültig: Der Hauptprozess startet weiter nur über Prüftermin, Bestandsmeldung und Bestandsunterschreitung.
+- Esper erkennt ein Muster über mehrere Ereignisse (Deck 10 Folie 11 und 19), keinen einfachen Schwellwert. Dafür ist CEP gedacht.
+- Die Reaktion steht sichtbar in einem BPMN-Prozess und nicht versteckt in einer Ereigniskette (Deck 06 Folie 29/30).
+- Die Nachricht trägt `pflegehaushaltId`, `produktId`, `beobachteterVerbrauchProTag` und `annahmeProTag`, dazu den Business Key `PH-…:<Produkt>`. „Laufenden Vorgang prüfen“ zählt nur Instanzen von `T2_Materialversorgung`, deshalb blockiert die neue Instanz keinen Nachversorgungsvorgang.
 
 | Klasse | Aufgabe | Skript (Deck 10) |
 |---|---|---|
@@ -32,7 +45,7 @@ Der Zustand liegt nur im Speicher und ist nach einem Neustart leer.
 | Camel in eigenem Maven-Projekt (Folie 38) | ein Modul | T2-18 verlangt ein Modul `eventing` |
 | `NON_PERSISTENT` | `PERSISTENT` | Sprung soll nicht verloren gehen |
 | JSON als Textverkettung | Jackson | Sonderzeichen |
-| Nachrichten-Startereignis (Folie 39) | offen | T2-004 schließt einen Esper-Start aus |
+| Nachrichten-Startereignis (Folie 39) | Nachrichten-Start eines eigenen Prozesses `T2_Verbrauchssprung` | T2-004 schließt nur einen Esper-Start des Hauptprozesses aus |
 
 ## Ereignisformat (Vorschlag für T2-37)
 
@@ -60,6 +73,6 @@ In der ActiveMQ-Konsole zwei Ereignisse an `Team2_Bestandsereignis_Esper` senden
 ## Offen
 
 - **Erion (T2-37):** Ereignisse in die Queue legen.
-- **Saifudin:** Wo und wie (Start- oder Zwischenereignis) empfängt der Prozess `Esper_Verbrauchssprung_Team2`? Die Nachricht gibt es im BPMN noch nicht, bis dahin antwortet die Engine mit HTTP 400. Folie 39 zeigt ein Nachrichten-Startereignis, T2-004 (Feedback Stiehl) schließt einen Esper-Start aus.
-- **Saifudin:** `prozesslogik` berechnet `verbrauchssprung` selbst. Was gilt, wenn beide unterschiedlich entscheiden?
+- **Team:** Vorschlag `T2_Verbrauchssprung` abstimmen (Saifudin: Modell, Prüfstelle: wer bearbeitet die Aufgaben).
+- **Saifudin:** `prozesslogik` berechnet `verbrauchssprung` für die Berechtigungsregel weiter selbst (einfacher Vergleich je Prüftermin). Esper meldet nur den Sprung über mehrere Ereignisse an `T2_Verbrauchssprung`, beide Wege stören sich nicht.
 - **Alle (T2-27):** Esper steht unter GPL v2, unser Code unter MIT. Für die Lizenzhinweise klären.

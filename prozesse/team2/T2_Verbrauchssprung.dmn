@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Verantwortlich: Mohammed (T2-18 Verbrauchssprung, Vorschlag zur Abstimmung im Team) -->
+<!-- Regelaufgabe "Verbrauchssprung bewerten" im Prozess T2_Verbrauchssprung (Stiehl 10 F. 39: DMN nach dem Nachrichten-Start).
+     Eingaben kommen aus der Nachricht von Esper: beobachteterVerbrauchProTag und annahmeProTag (Verbrauchsannahme aus dem Versorgungsprofil).
+     Unter 1,5-fach gibt es bewusst keine Regel: Esper meldet erst ab 1,5-fach (gleicher Faktor wie Rechner.verbrauchssprung).
+     Kommt trotzdem ein kleinerer Faktor an, entsteht ein Incident statt einer stillen Standardantwort. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_T2_Verbrauchssprung" name="Verbrauchssprung" namespace="http://thi.de/dpe/team2" exporter="Team 2 Materialversorgung" exporterVersion="1.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.22.0">
+  <decision id="Verbrauchssprung" name="Verbrauchssprung bewerten" camunda:historyTimeToLive="P180D">
+    <decisionTable id="DT_Verbrauchssprung" hitPolicy="UNIQUE">
+      <input id="Input_Faktor" label="Faktor beobachteter Verbrauch / Verbrauchsannahme">
+        <inputExpression id="InputExpression_Faktor" typeRef="number">
+          <text>beobachteterVerbrauchProTag / annahmeProTag</text>
+        </inputExpression>
+      </input>
+      <output id="Output_Stufe" label="Stufe" name="sprungStufe" typeRef="string" />
+      <output id="Output_Begruendung" label="Begründung" name="sprungBegruendung" typeRef="string" />
+      <rule id="Rule_Deutlich">
+        <description>Benutzeraufgabe „Versorgungsprofil prüfen“</description>
+        <inputEntry id="InputEntry_Deutlich"><text>[1.5..2[</text></inputEntry>
+        <outputEntry id="OutputEntry_Deutlich_1"><text>"DEUTLICH"</text></outputEntry>
+        <outputEntry id="OutputEntry_Deutlich_2"><text>"Projektannahme: Verbrauch 1,5- bis unter 2-fach über der Annahme, Versorgungsprofil prüfen"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Stark">
+        <description>Benutzeraufgabe „Beim Pflegehaushalt nachfragen“</description>
+        <inputEntry id="InputEntry_Stark"><text>&gt;= 2</text></inputEntry>
+        <outputEntry id="OutputEntry_Stark_1"><text>"STARK"</text></outputEntry>
+        <outputEntry id="OutputEntry_Stark_2"><text>"Projektannahme: Verbrauch mindestens doppelt so hoch wie angenommen, zuerst beim Pflegehaushalt nachfragen"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="DMNDiagram_T2_Verbrauchssprung">
+      <dmndi:DMNShape id="DMNShape_Verbrauchssprung" dmnElementRef="Verbrauchssprung">
+        <dc:Bounds height="80" width="180" x="160" y="100" />
+      </dmndi:DMNShape>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

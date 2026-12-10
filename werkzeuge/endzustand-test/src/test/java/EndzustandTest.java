@@ -36,9 +36,9 @@ public class EndzustandTest {
     try (var s = Files.list(DIR)) { for (Path p : s.filter(p -> p.toString().matches(".*\\.(bpmn|dmn|js)$")).toList())
       d.addInputStream(p.getFileName().toString(), Files.newInputStream(p)); }
     d.deploy();
-    assertEquals(6, engine.getRepositoryService().createProcessDefinitionQuery().count(), "6 Prozesse deployt");
+    assertEquals(7, engine.getRepositoryService().createProcessDefinitionQuery().count(), "7 Prozesse deployt (inkl. T2_Verbrauchssprung, T2-18 Mohammed)");
     TestHttpConnector.runtime = rt;
-    assertEquals(3, engine.getRepositoryService().createDecisionDefinitionQuery().count(), "3 DMN deployt (inkl. T2_Fristen, T2-34 Mohammed)");
+    assertEquals(4, engine.getRepositoryService().createDecisionDefinitionQuery().count(), "4 DMN deployt (inkl. T2_Fristen und T2_Verbrauchssprung, Mohammed)");
   }
 
   @AfterAll void stoppen() { engine.close(); }
