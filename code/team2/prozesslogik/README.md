@@ -39,7 +39,7 @@ curl -X POST http://localhost:8092/prozesslogik/reichweite-berechnen \
 export DB_URL=jdbc:mysql://localhost:3306/team2 DB_USER=team2 DB_PASSWORD=<lokal>
 export ENGINE_REST_URL=http://localhost:8080/engine-rest
 mysql -u team2 -p team2 < ../../../testdaten/team2/T2_Testdaten.sql
-cd code/team2 && mvn -pl prozesslogik quarkus:dev
+cd code/team2 && mvn install -DskipTests && mvn -pl prozesslogik quarkus:dev
 ```
 
 ## Abstimmen

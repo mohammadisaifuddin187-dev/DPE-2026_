@@ -1,7 +1,7 @@
 // Verantwortlich: Erion Kelmendi
 package de.thi.dpe.team2.persistenz.app;
 
-import de.thi.dpe.team2.persistenz.daten.Bestand;
+import de.thi.dpe.team2.datenmodell.Bestand;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;

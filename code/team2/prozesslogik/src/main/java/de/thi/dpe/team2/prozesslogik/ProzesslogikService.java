@@ -3,14 +3,14 @@ package de.thi.dpe.team2.prozesslogik;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import de.thi.dpe.team2.prozesslogik.daten.Bestand;
-import de.thi.dpe.team2.prozesslogik.daten.BestandRepository;
-import de.thi.dpe.team2.prozesslogik.daten.Lieferant;
-import de.thi.dpe.team2.prozesslogik.daten.LieferantRepository;
-import de.thi.dpe.team2.prozesslogik.daten.Produkt;
-import de.thi.dpe.team2.prozesslogik.daten.ProduktRepository;
-import de.thi.dpe.team2.prozesslogik.daten.StammdatenRepository;
-import de.thi.dpe.team2.prozesslogik.daten.Versorgungsprofil;
+import de.thi.dpe.team2.datenmodell.Bestand;
+import de.thi.dpe.team2.datenmodell.BestandRepository;
+import de.thi.dpe.team2.datenmodell.Lieferant;
+import de.thi.dpe.team2.datenmodell.LieferantRepository;
+import de.thi.dpe.team2.datenmodell.Produkt;
+import de.thi.dpe.team2.datenmodell.ProduktRepository;
+import de.thi.dpe.team2.datenmodell.VersorgungsprofilRepository;
+import de.thi.dpe.team2.datenmodell.Versorgungsprofil;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -31,7 +31,7 @@ public class ProzesslogikService {
     @Inject
     EngineClient engine;
     @Inject
-    StammdatenRepository profile;
+    VersorgungsprofilRepository profile;
     @Inject
     ProduktRepository produkte;
     @Inject

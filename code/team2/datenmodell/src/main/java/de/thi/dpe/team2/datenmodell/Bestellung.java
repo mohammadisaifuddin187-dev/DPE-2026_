@@ -1,5 +1,5 @@
 // Verantwortlich: Erion Kelmendi
-package de.thi.dpe.team2.persistenz.daten;
+package de.thi.dpe.team2.datenmodell;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

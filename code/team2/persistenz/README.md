@@ -6,7 +6,7 @@
 
 | Story | Was | Wo |
 |---|---|---|
-| T2-03 | Datenmodell: `Pflegehaushalt`, `Lieferant`, `Produkt`, `Versorgungsprofil`, `Bestand`, `Bestellung`, `Lieferung`, je mit Repository (Panache **Repository-Stil**, kein `extends PanacheEntity`) | `daten/` |
+| T2-03 | Datenmodell: `Pflegehaushalt`, `Lieferant`, `Produkt`, `Versorgungsprofil`, `Bestand`, `Bestellung`, `Lieferung`, je mit Repository (Panache **Repository-Stil**, kein `extends PanacheEntity`) | seit T2-36 im Modul `datenmodell` (gemeinsam mit `prozesslogik`) |
 | T2-04 | App-Simulation `POST /bestand`: speichert den gemeldeten Ist-Bestand und startet den Hauptprozess über die Nachricht `PflegeApp_Bestandsmeldung_Team2` | `app/BestandResource.java` |
 
 Tabellen wie in `testdaten/team2/T2_Testdaten.sql` (`t2_…`). Neu: `t2_bestellung`, `t2_lieferung` (legt Hibernate an).
@@ -25,7 +25,7 @@ docker exec -i team2-mysql mysql -u team2 -p<passwort> team2 < testdaten/team2/T
 
 # 3. Modul starten
 export DB_PASSWORD=<passwort>
-cd code/team2 && mvn -pl persistenz quarkus:dev
+cd code/team2 && mvn install -DskipTests && mvn -pl persistenz quarkus:dev
 ```
 
 ## Testen
