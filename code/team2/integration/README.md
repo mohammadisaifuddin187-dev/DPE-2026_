@@ -228,11 +228,12 @@ Empfänger, also bei Team 2 (Deck 07, Folie 42).
   und reicht genau diese drei Felder an `persistenz` weiter. Speichern, Esper-Ereignis (T2-37) und den Start
   (T2-05) erledigt `persistenz` („smart endpoints and dumb pipes“, Deck 06 Microservices, Folie 15).
 - **Fehler:** Ungültige Nachricht, keine wartende Instanz (HTTP 400) oder Dienst nicht erreichbar → Datei
-  `camel-daten/fehler/pflegeapp-….txt`. Doppelte Nachrichten mit gleicher `ereignisId` werden verworfen (T2-25).
+  `camel-daten/fehler/pflegeapp-….txt`. Doppelte Nachrichten mit gleicher `ereignisId` werden verworfen (T2-25,
+  dieselbe Erkennung wie beim Lieferanten und bei Team 3: `LieferantRoute.doppelt`/`merken`).
 - **Testen:** Postman-Collection, Ordner „4 Pflege-App antwortet (T2-12, über Queue und Camel)“. Die `vorgangId`
   holen die zwei Anfragen „vorgangId holen“ aus der Engine und speichern sie in der Collection.
 - `PflegeAppEingangRouteTest`: 7 Tests (Zuordnung über vorgangId und Business Key, ungültige Werte,
-  Bestandsmeldung, Duplikat).
+  Bestandsmeldung, Duplikat über die gemeinsame Erkennung).
 
 ## T2-17 Team 3 (Stub + Rückweg)
 

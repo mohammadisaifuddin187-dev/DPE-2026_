@@ -10,8 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
-import org.apache.camel.spi.IdempotentRepository;
-import org.apache.camel.support.processor.idempotent.MemoryIdempotentRepository;
 
 /**
  * T2-12: Nachrichten der Pflege-App an Team 2, nach Stiehls Referenzarchitektur (Deck 07, Folien 35 und 38).
@@ -47,8 +45,6 @@ public class PflegeAppEingangRoute extends RouteBuilder {
     /** Felder nur für die Zuordnung, sie werden keine Prozessvariablen. */
     private static final Set<String> KOPF = Set.of("businessKey", "vorgangId", "ereignisId");
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** T2-25 doppelte Nachrichten erkennen (wie LieferantRoute): schon zugestellte ereignisIds, nur im Speicher. */
-    static final IdempotentRepository ZUGESTELLT = MemoryIdempotentRepository.memoryIdempotentRepository(1000);
 
     @Override
     public void configure() {
@@ -66,13 +62,14 @@ public class PflegeAppEingangRoute extends RouteBuilder {
                         String ein = e.getMessage().getBody(String.class);
                         vorbereiten(e, ein, nachrichtAnEngine(queue, ein));
                     })
-                    .filter(PflegeAppEingangRoute::doppelt)
+                    // T2-25: doppelte Nachrichten über ereignisId erkennen, wie beim Lieferanten und bei Team 3
+                    .filter(LieferantRoute::doppelt)
                         .log("[debug] ⚠ Doppelte Nachricht aus " + queue + " (ereignisId ${exchangeProperty.ereignisId}) verworfen")
                         .stop()
                     .end()
                     .log("[debug] POST {{team2.engine.rest-url}}/message ${body}")
                     .to("{{team2.engine.rest-url}}/message")
-                    .process(PflegeAppEingangRoute::merken)
+                    .process(LieferantRoute::merken)
                     .log("[debug] ✓ Engine HTTP ${header.CamelHttpResponseCode}: " + queue + " zugestellt");
         }
 
@@ -83,19 +80,19 @@ public class PflegeAppEingangRoute extends RouteBuilder {
                     String ein = e.getMessage().getBody(String.class);
                     vorbereiten(e, ein, meldungAnPersistenz(ein));
                 })
-                .filter(PflegeAppEingangRoute::doppelt)
+                .filter(LieferantRoute::doppelt)
                     .log("[debug] ⚠ Doppelte Bestandsmeldung (ereignisId ${exchangeProperty.ereignisId}) verworfen")
                     .stop()
                 .end()
                 .log("[debug] POST {{team2.persistenz.rest-url}}/bestand ${body}")
                 .to("{{team2.persistenz.rest-url}}/bestand")
-                .process(PflegeAppEingangRoute::merken)
+                .process(LieferantRoute::merken)
                 .log("[debug] ✓ persistenz HTTP ${header.CamelHttpResponseCode}: ${body}");
     }
 
     /** ereignisId der eingehenden Nachricht merken, HTTP-POST mit JSON vorbereiten, neuen Body setzen. */
-    private static void vorbereiten(Exchange e, String eingang, String ausgang) {
-        e.setProperty("ereignisId", ereignisId(eingang));
+    private static void vorbereiten(Exchange e, String eingang, String ausgang) throws Exception {
+        e.setProperty("ereignisId", LieferantRoute.ereignisId(eingang));
         e.getMessage().setHeader(Exchange.HTTP_METHOD, "POST");
         e.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/json");
         e.getMessage().setBody(ausgang);
@@ -158,30 +155,6 @@ public class PflegeAppEingangRoute extends RouteBuilder {
         aus.put("produktId", ein.get("produktId").asText());
         aus.put("menge", ein.get("menge").asInt());
         return aus.toString();
-    }
-
-    /** ereignisId der Nachricht (Ereignisrahmen, Integrationspaket 6.5) oder null. */
-    static String ereignisId(String json) {
-        try {
-            JsonNode id = JSON.readTree(json).get("ereignisId");
-            return id == null || id.isNull() ? null : id.asText();
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** Nachricht mit dieser ereignisId wurde schon zugestellt. Ohne ereignisId wird nichts erkannt. */
-    static boolean doppelt(Exchange e) {
-        String id = e.getProperty("ereignisId", String.class);
-        return id != null && ZUGESTELLT.contains(id);
-    }
-
-    /** Erst nach erfolgreicher Zustellung merken, damit eine abgelegte Nachricht erneut geschickt werden kann. */
-    static void merken(Exchange e) {
-        String id = e.getProperty("ereignisId", String.class);
-        if (id != null) {
-            ZUGESTELLT.add(id);
-        }
     }
 
     private static String text(JsonNode n, String feld) {

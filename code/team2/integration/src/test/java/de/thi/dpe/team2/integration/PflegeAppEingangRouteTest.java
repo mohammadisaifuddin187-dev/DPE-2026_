@@ -62,13 +62,14 @@ class PflegeAppEingangRouteTest {
                 "{\"pflegehaushaltId\":\"PH-0001\",\"produktId\":\"TP-M\",\"menge\":\"viele\"}"));
     }
 
-    // T2-25: gleiche ereignisId erst nach erfolgreicher Zustellung als doppelt erkannt
+    // T2-25: Nachrichten der Pflege-App laufen durch dieselbe Duplikat-Erkennung wie Lieferant und Team 3
     @Test
-    void doppelteEreignisIdErkannt() {
+    void doppelteEreignisIdErkannt() throws Exception {
         Exchange e = new DefaultExchange(new DefaultCamelContext());
-        e.setProperty("ereignisId", PflegeAppEingangRoute.ereignisId("{\"ereignisId\":\"test-t2-12\"}"));
-        assertFalse(PflegeAppEingangRoute.doppelt(e));
-        PflegeAppEingangRoute.merken(e);
-        assertTrue(PflegeAppEingangRoute.doppelt(e));
+        e.setProperty("ereignisId", LieferantRoute.ereignisId(
+                "{\"ereignisId\":\"test-t2-12\",\"vorgangId\":\"VG-T2-abc\",\"entscheidung\":\"FREIGEBEN\"}"));
+        assertFalse(LieferantRoute.doppelt(e));
+        LieferantRoute.merken(e);
+        assertTrue(LieferantRoute.doppelt(e));
     }
 }
