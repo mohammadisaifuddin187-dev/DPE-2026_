@@ -16,8 +16,9 @@ import java.util.Map;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Schickt Nachrichten an die REST-API von CIB seven (POST /message).
- * Die Engine sucht selbst den passenden Nachrichtenstart bzw. die wartende Empfangsaufgabe.
+ * Spricht mit der REST-API von CIB seven: Nachricht korrelieren (POST /message, T2-04) und die Bedingung der
+ * bedingten Startereignisse auswerten lassen (POST /condition, T2-05). Welcher Start oder welche wartende
+ * Empfangsaufgabe passt, entscheidet die Engine selbst.
  */
 @ApplicationScoped
 public class EngineClient {
@@ -40,31 +41,66 @@ public class EngineClient {
         body.put("messageName", nachrichtenName);
         body.put("businessKey", businessKey);
         body.put("resultEnabled", true);
-        ObjectNode vars = body.putObject("processVariables");
+        variablenSetzen(body.putObject("processVariables"), variablen);
+
+        JsonNode ergebnis = senden("/message", body);
+        JsonNode erstes = ergebnis.isArray() && ergebnis.size() > 0 ? ergebnis.get(0) : ergebnis;
+        String id = erstes.path("processInstance").path("id").asText(null);
+        return id != null ? id : erstes.path("execution").path("processInstanceId").asText(null);
+    }
+
+    /**
+     * T2-05: Die Engine wertet die Bedingungen der bedingten Startereignisse des Prozesses aus (POST /condition).
+     * Die Engine überwacht keine Tabellen, deshalb muss das nach einer Bestandsänderung jemand anstoßen.
+     * Nur die neueste Version des angegebenen Prozesses wird geprüft, nicht die Modelle anderer Teams.
+     *
+     * @return ID der gestarteten Instanz oder null, wenn keine Bedingung erfüllt war
+     */
+    public String bedingungAuswerten(String prozessSchluessel, String businessKey, Map<String, Object> variablen) {
+        ObjectNode body = json.createObjectNode();
+        body.put("businessKey", businessKey);
+        body.put("processDefinitionId", prozessDefinitionId(prozessSchluessel));
+        variablenSetzen(body.putObject("variables"), variablen);
+
+        JsonNode gestartet = senden("/condition", body);
+        return gestartet.isArray() && gestartet.size() > 0 ? gestartet.get(0).path("id").asText(null) : null;
+    }
+
+    /** ID der neuesten deployten Version eines Prozesses (GET /process-definition/key/{key}). */
+    private String prozessDefinitionId(String prozessSchluessel) {
+        return senden("/process-definition/key/" + prozessSchluessel, null).path("id").asText();
+    }
+
+    /** Variablen im Format der REST-API: {"name": {"value": ..., "type": ...}}. */
+    private static void variablenSetzen(ObjectNode ziel, Map<String, Object> variablen) {
         variablen.forEach((name, wert) -> {
-            ObjectNode v = vars.putObject(name);
+            ObjectNode v = ziel.putObject(name);
             v.putPOJO("value", wert);
             v.put("type", typ(wert));
         });
+    }
 
+    /** GET (ohne Body) oder POST mit JSON-Body; jede andere Antwort als 200 gilt als Fehler. */
+    private JsonNode senden(String pfad, ObjectNode body) {
         try {
-            HttpRequest anfrage = HttpRequest.newBuilder(URI.create(restUrl + "/message"))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
-                    .build();
-            HttpResponse<String> antwort = http.send(anfrage, HttpResponse.BodyHandlers.ofString());
-            if (antwort.statusCode() != 200) {
-                throw new IllegalStateException("Engine antwortet mit " + antwort.statusCode() + ": " + antwort.body());
+            HttpRequest.Builder anfrage = HttpRequest.newBuilder(URI.create(restUrl + pfad))
+                    .header("Content-Type", "application/json");
+            if (body == null) {
+                anfrage.GET();
+            } else {
+                anfrage.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
             }
-            JsonNode ergebnis = json.readTree(antwort.body());
-            JsonNode erstes = ergebnis.isArray() && ergebnis.size() > 0 ? ergebnis.get(0) : ergebnis;
-            String id = erstes.path("processInstance").path("id").asText(null);
-            return id != null ? id : erstes.path("execution").path("processInstanceId").asText(null);
+            HttpResponse<String> antwort = http.send(anfrage.build(), HttpResponse.BodyHandlers.ofString());
+            if (antwort.statusCode() != 200) {
+                throw new IllegalStateException("Engine antwortet auf " + pfad + " mit " + antwort.statusCode()
+                        + ": " + antwort.body());
+            }
+            return json.readTree(antwort.body());
         } catch (IOException e) {
             throw new IllegalStateException("Engine nicht erreichbar: " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Nachricht unterbrochen", e);
+            throw new IllegalStateException("Anfrage an die Engine unterbrochen", e);
         }
     }
 

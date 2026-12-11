@@ -18,8 +18,11 @@ import org.jboss.logging.Logger;
 
 /**
  * Simulation der Pflege-App (klar als Simulation gekennzeichnet, keine echte App).
- * T2-04: Die Pflegeperson meldet einen abweichenden Bestand, der Prozess startet über die Nachricht
- * PflegeApp_Bestandsmeldung_Team2 (Nachrichtenstart "Bestand manuell gemeldet" in T2_Materialversorgung).
+ * T2-04: Die Pflegeperson meldet einen abweichenden Bestand, danach startet ein Vorgang in T2_Materialversorgung.
+ * T2-05: Pro Meldung genau ein Start. Zuerst wertet die Engine den bedingten Start "Bestand unterschritten" aus
+ * (POST /condition); startet dabei keine Instanz, folgt der Nachrichtenstart "Bestand manuell gemeldet"
+ * (Nachricht PflegeApp_Bestandsmeldung_Team2). Sonst würden bei Bestand < Mindestbestand zwei Instanzen starten,
+ * und "Laufenden Vorgang prüfen" würde beide beenden.
  */
 @Path("/bestand")
 @Produces(MediaType.APPLICATION_JSON)
@@ -27,6 +30,9 @@ import org.jboss.logging.Logger;
 public class BestandResource {
 
     static final String NACHRICHT_BESTANDSMELDUNG = "PflegeApp_Bestandsmeldung_Team2";
+    static final String HAUPTPROZESS = "T2_Materialversorgung";
+    static final String START_BEDINGT = "Bestand unterschritten";
+    static final String START_NACHRICHT = "Bestand manuell gemeldet";
     private static final Logger LOG = Logger.getLogger(BestandResource.class);
 
     @Inject
@@ -42,6 +48,10 @@ public class BestandResource {
     public record Meldung(String pflegehaushaltId, String produktId, Integer menge) {
     }
 
+    /** Über welches Startereignis der Vorgang begonnen hat und mit welcher Prozessinstanz. */
+    record Start(String startereignis, String instanz) {
+    }
+
     @POST
     public Response melden(Meldung m) {
         if (m == null || leer(m.pflegehaushaltId()) || leer(m.produktId()) || m.menge() == null) {
@@ -54,8 +64,9 @@ public class BestandResource {
         // 2. Bestandsereignis für Esper (T2-37). Ist ActiveMQ nicht erreichbar, gilt die Meldung trotzdem.
         boolean ereignisGesendet = ereignisSenden(m, g);
 
-        // 3. Prozess starten: Business Key wie im Team vereinbart (PH-0001:TP-M), damit
-        //    "Laufenden Vorgang prüfen" doppelte Vorgänge erkennt. Produkt = Produkt des Versorgungsprofils.
+        // 3. Prozess starten (T2-05: erst bedingter Start, sonst Nachrichtenstart). Business Key wie im Team
+        //    vereinbart (PH-0001:TP-M), damit "Laufenden Vorgang prüfen" doppelte Vorgänge erkennt.
+        //    Produkt = Produkt des Versorgungsprofils.
         String businessKey = m.pflegehaushaltId() + ":" + g.produktId();
         Map<String, Object> variablen = Map.of(
                 "pflegehaushaltId", m.pflegehaushaltId(),
@@ -63,14 +74,16 @@ public class BestandResource {
                 "bestandMenge", g.menge(),
                 "mindestbestand", g.mindestbestand());
         try {
-            String instanz = engine.nachrichtSenden(NACHRICHT_BESTANDSMELDUNG, businessKey, variablen);
-            LOG.infof("Bestand %s gemeldet (%d Stück), Prozessinstanz %s", businessKey, g.menge(), instanz);
+            Start start = starten(businessKey, variablen);
+            LOG.infof("Bestand %s gemeldet (%d Stück), Start \"%s\", Prozessinstanz %s",
+                    businessKey, g.menge(), start.startereignis(), start.instanz());
             return Response.status(Response.Status.CREATED).entity(Map.of(
                     "bestandId", g.bestandId(),
                     "businessKey", businessKey,
                     "bestandMenge", g.menge(),
                     "ereignisGesendet", ereignisGesendet,
-                    "prozessInstanzId", instanz == null ? "" : instanz)).build();
+                    "startereignis", start.startereignis(),
+                    "prozessInstanzId", start.instanz() == null ? "" : start.instanz())).build();
         } catch (IllegalStateException e) {
             // Der Bestand ist gespeichert; nur der Prozessstart ist fehlgeschlagen (z. B. Modell nicht deployt).
             LOG.errorf("Bestand gespeichert, Prozessstart fehlgeschlagen: %s", e.getMessage());
@@ -87,6 +100,24 @@ public class BestandResource {
                            @PathParam("produktId") String produktId) {
         return service.aktuell(pflegehaushaltId, produktId)
                 .orElseThrow(() -> new NotFoundException("Noch kein Bestand für " + pflegehaushaltId + ":" + produktId));
+    }
+
+    /**
+     * T2-05: Pro Meldung genau ein Start. Erst die Bedingung (POST /condition), und nur wenn dabei keine Instanz
+     * startet, der Nachrichtenstart. Die Regel "Bestand unter Mindestbestand" steht dabei nur im Modell.
+     * Kann die Engine die Bedingung nicht auswerten (z. B. Modell ohne bedingten Start), folgt ebenfalls der
+     * Nachrichtenstart; ist die Engine ganz weg, scheitert auch er (IllegalStateException).
+     */
+    Start starten(String businessKey, Map<String, Object> variablen) {
+        try {
+            String instanz = engine.bedingungAuswerten(HAUPTPROZESS, businessKey, variablen);
+            if (instanz != null) {
+                return new Start(START_BEDINGT, instanz);
+            }
+        } catch (IllegalStateException e) {
+            LOG.warnf("Bedingter Start nicht ausgewertet, weiter mit dem Nachrichtenstart: %s", e.getMessage());
+        }
+        return new Start(START_NACHRICHT, engine.nachrichtSenden(NACHRICHT_BESTANDSMELDUNG, businessKey, variablen));
     }
 
     /** T2-37: Ereignis in die Queue für Esper; ein Fehler wird nur protokolliert. */
