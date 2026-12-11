@@ -1,7 +1,7 @@
 // Verantwortlich: Saifudin Mohammadi
 package de.thi.dpe.team2.prozesslogik;
 
-import de.thi.dpe.team2.prozesslogik.daten.Versorgungsprofil;
+import de.thi.dpe.team2.datenmodell.Versorgungsprofil;
 import java.time.LocalDate;
 import java.util.List;
 

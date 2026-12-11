@@ -1,5 +1,5 @@
-// Verantwortlich: Saifudin Mohammadi (übernommen von Mohammed)
-package de.thi.dpe.team2.prozesslogik.daten;
+// Verantwortlich: Erion Kelmendi
+package de.thi.dpe.team2.datenmodell;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -7,7 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
-/** Verbrauchsprodukt mit Packungsgröße und aktuellem Preis. */
+/** Verbrauchsprodukt mit Packungsgröße, aktuellem Preis und Lieferant. */
 @Entity
 @Table(name = "t2_produkt")
 public class Produkt {
@@ -34,4 +34,3 @@ public class Produkt {
     @Column(name = "lieferant_id", nullable = false, length = 20)
     public String lieferantId;
 }
-

@@ -1,5 +1,5 @@
 // Verantwortlich: Erion Kelmendi
-package de.thi.dpe.team2.persistenz.daten;
+package de.thi.dpe.team2.datenmodell;
 
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;

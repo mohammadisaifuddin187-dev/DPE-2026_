@@ -1,10 +1,10 @@
 // Verantwortlich: Erion Kelmendi
 package de.thi.dpe.team2.persistenz.app;
 
-import de.thi.dpe.team2.persistenz.daten.Bestand;
-import de.thi.dpe.team2.persistenz.daten.BestandRepository;
-import de.thi.dpe.team2.persistenz.daten.Versorgungsprofil;
-import de.thi.dpe.team2.persistenz.daten.VersorgungsprofilRepository;
+import de.thi.dpe.team2.datenmodell.Bestand;
+import de.thi.dpe.team2.datenmodell.BestandRepository;
+import de.thi.dpe.team2.datenmodell.Versorgungsprofil;
+import de.thi.dpe.team2.datenmodell.VersorgungsprofilRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;

@@ -98,7 +98,7 @@
 | T2-33 | #48 | Startskript für die Demo | startet ActiveMQ, MySQL, CIB seven, alle Module, deployt BPMN/DMN/JS | 3 | **Mohammed** | offen |
 | T2-34 | #49 | Fristen als DMN | `T2_Fristen.dmn` + Test (Projekthandbuch 5.6), Einbau ins BPMN: Saifudin | 3 | **Mohammed** | offen |
 | T2-35 | #50 | `vorgangId` beim Start setzen | nicht mehr leer im Lauf | 1 | **Erion** | offen |
-| T2-36 | #51 | Datenmodell zusammenlegen | keine doppelten Entities in prozesslogik/persistenz | 3 | **Erion** (mit Saifudin) | offen |
+| T2-36 | #51 | Datenmodell zusammenlegen | keine doppelten Entities in prozesslogik/persistenz | 3 | **Erion** (mit Saifudin) | Umsetzung im PR, Review Erion |
 | T2-37 | #52 | Bestandsereignisse für Esper | Ereignisse für T2-18, mit Mohammed abgestimmt | 3 | **Erion** | offen |
 
 Außerdem in Sprint 2: T2-05 und T2-12 (Erion, App-Antworten über Queue + Camel), T2-16 und T2-17 (Amar), **T2-25 technische Fehler (Amar, aus Sprint 3 vorgezogen)**, T2-21 Happy Path (alle), T2-22 BPMN pflegen (Saifudin). T2-09 erledigt (Saifudin), die Vereinheitlichung mit Team 1/3 ist T2-38.

@@ -4,6 +4,7 @@
   Verantwortlich: Saifudin Mohammadi (übernommen von Mohammed)
   Module:
     benachrichtigung  - Benachrichtigungs-Worker (T2-11)
+    datenmodell       - gemeinsame JPA-Entities und Repositories (Erion, T2-03/T2-36)
     prozesslogik      - Worker der Prozesslogik (T2-07, T2-08, T2-10)
     integration       - Bestellung in die ActiveMQ-Queue (Amar, T2-14)
     persistenz        - Datenmodell und App-Simulation POST /bestand (Erion, T2-03, T2-04)
@@ -20,6 +21,7 @@
 
   <modules>
     <module>benachrichtigung</module>
+    <module>datenmodell</module>
     <module>prozesslogik</module>
     <module>integration</module>
     <module>persistenz</module>

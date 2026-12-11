@@ -1,7 +1,7 @@
 // Verantwortlich: Saifudin Mohammadi
 package de.thi.dpe.team2.prozesslogik;
 
-import de.thi.dpe.team2.prozesslogik.daten.StammdatenRepository;
+import de.thi.dpe.team2.datenmodell.VersorgungsprofilRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -14,7 +14,7 @@ import java.util.Map;
 public class PruefterminService {
 
     @Inject
-    StammdatenRepository profile;
+    VersorgungsprofilRepository profile;
 
     /**
      * Antwort: faelligeVorgaenge = Liste der Business Keys, anzahlFaellig = Anzahl.
