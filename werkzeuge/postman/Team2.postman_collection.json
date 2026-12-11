@@ -32,6 +32,14 @@
     {
       "key": "ereignisId",
       "value": ""
+    },
+    {
+      "key": "instanzId",
+      "value": ""
+    },
+    {
+      "key": "vorgangId",
+      "value": ""
     }
   ],
   "item": [
@@ -59,6 +67,44 @@
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Bestand melden über die Pflege-App (Queue → Camel → persistenz, T2-12)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pflegehaushaltId\": \"PH-0001\",\n  \"produktId\": \"TP-M\",\n  \"menge\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/PflegeApp_Bestandsmeldung_Team2?type=queue",
+            "description": "Verantwortlich: Erion. Simulierte Pflege-App schreibt in die Queue. Camel (integration, PflegeAppEingangRoute) gibt die Meldung an POST /bestand im Dienst persistenz weiter; dort wird gespeichert, das Esper-Ereignis gesendet und der Vorgang gestartet (unter dem Mindestbestand bedingt, sonst per Nachricht). Laufen müssen integration und persistenz."
           }
         }
       ]
@@ -340,7 +386,285 @@
       ]
     },
     {
-      "name": "4 Pflege-App antwortet (simuliert, direkt an die Engine)",
+      "name": "4 Pflege-App antwortet (T2-12, über Queue und Camel)",
+      "item": [
+        {
+          "name": "vorgangId holen (1/2): Instanz zum Business Key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const liste = pm.response.json();",
+                  "pm.test('Instanz gefunden', () => pm.expect(liste.length).to.be.above(0));",
+                  "if (liste.length > 0) { pm.collectionVariables.set('instanzId', liste[0].id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{engine}}/process-instance?businessKey={{businessKey}}&processDefinitionKey=T2_Materialversorgung",
+            "description": "Speichert die ID der laufenden Hauptprozess-Instanz in der Collection-Variable instanzId."
+          }
+        },
+        {
+          "name": "vorgangId holen (2/2): vorgangId der Instanz",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.response.json();",
+                  "pm.test('vorgangId gesetzt', () => pm.expect(v.value).to.match(/^VG-T2-/));",
+                  "pm.collectionVariables.set('vorgangId', v.value);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{engine}}/process-instance/{{instanzId}}/variables/vorgangId",
+            "description": "Speichert die vorgangId (VG-T2-…, gesetzt am Gateway hinter den Starts, T2-35) in der Collection-Variable vorgangId."
+          }
+        },
+        {
+          "name": "Kundenentscheidung FREIGEBEN",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vorgangId\": \"{{vorgangId}}\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"entscheidung\": \"FREIGEBEN\",\n  \"kommentar\": \"passt so\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/PflegeApp_Kundenentscheidung_Team2?type=queue",
+            "description": "\"Kundenentscheidung empfangen\" läuft weiter, Ergebnis \"Freigegeben\"."
+          }
+        },
+        {
+          "name": "Kundenentscheidung AENDERN",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vorgangId\": \"{{vorgangId}}\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"entscheidung\": \"AENDERN\",\n  \"kommentar\": \"lieber eine Packung weniger\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/PflegeApp_Kundenentscheidung_Team2?type=queue",
+            "description": "Ergebnis \"Änderung gewünscht\": neuer Vorschlag (höchstens 3)."
+          }
+        },
+        {
+          "name": "Kundenentscheidung ABLEHNEN",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vorgangId\": \"{{vorgangId}}\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"entscheidung\": \"ABLEHNEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/PflegeApp_Kundenentscheidung_Team2?type=queue",
+            "description": "Ergebnis \"Nicht freigegeben\", Grund \"Kunde: abgelehnt\"."
+          }
+        },
+        {
+          "name": "Kundenentscheidung AUFSCHIEBEN",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vorgangId\": \"{{vorgangId}}\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"entscheidung\": \"AUFSCHIEBEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/PflegeApp_Kundenentscheidung_Team2?type=queue",
+            "description": "Ergebnis \"Aufgeschoben\", keine Ablehnung."
+          }
+        },
+        {
+          "name": "Lieferbestätigung RICHTIG",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vorgangId\": \"{{vorgangId}}\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"lieferbefund\": \"RICHTIG\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/PflegeApp_Lieferbestaetigung_Team2?type=queue",
+            "description": "\"Lieferbestätigung empfangen\" läuft weiter zum Abschluss."
+          }
+        },
+        {
+          "name": "Lieferbestätigung FALSCH (-> Klärung über Team 3)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vorgangId\": \"{{vorgangId}}\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"lieferbefund\": \"FALSCH\",\n  \"bemerkung\": \"falsche Größe geliefert\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/PflegeApp_Lieferbestaetigung_Team2?type=queue",
+            "description": "Abweichung: Klärung über Team 3."
+          }
+        }
+      ],
+      "description": "Verantwortlich: Erion. Die simulierte Pflege-App schreibt in eine Queue, Camel (integration, PflegeAppEingangRoute) schickt POST /engine-rest/message. Zuordnung über die vorgangId; zuerst die zwei Anfragen \"vorgangId holen\" ausführen."
+    },
+    {
+      "name": "4b Ohne Camel: Pflege-App direkt an die Engine (nur zum Testen)",
       "item": [
         {
           "name": "Kundenentscheidung FREIGEBEN",
