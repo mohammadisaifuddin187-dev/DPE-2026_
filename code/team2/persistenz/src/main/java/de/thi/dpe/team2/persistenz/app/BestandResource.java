@@ -35,6 +35,9 @@ public class BestandResource {
     @Inject
     EngineClient engine;
 
+    @Inject
+    BestandsereignisQueue ereignisse;
+
     /** Eingabe der App, z. B. {"pflegehaushaltId":"PH-0001","produktId":"TP-M","menge":25}. */
     public record Meldung(String pflegehaushaltId, String produktId, Integer menge) {
     }
@@ -48,12 +51,15 @@ public class BestandResource {
         // 1. Bestand speichern (eigene Transaktion, ist danach festgeschrieben)
         BestandService.Gespeichert g = service.meldungSpeichern(m.pflegehaushaltId(), m.produktId(), m.menge());
 
-        // 2. Prozess starten: Business Key wie im Team vereinbart (PH-0001:TP-M), damit
-        //    "Laufenden Vorgang prüfen" doppelte Vorgänge erkennt.
-        String businessKey = m.pflegehaushaltId() + ":" + m.produktId();
+        // 2. Bestandsereignis für Esper (T2-37). Ist ActiveMQ nicht erreichbar, gilt die Meldung trotzdem.
+        boolean ereignisGesendet = ereignisSenden(m, g);
+
+        // 3. Prozess starten: Business Key wie im Team vereinbart (PH-0001:TP-M), damit
+        //    "Laufenden Vorgang prüfen" doppelte Vorgänge erkennt. Produkt = Produkt des Versorgungsprofils.
+        String businessKey = m.pflegehaushaltId() + ":" + g.produktId();
         Map<String, Object> variablen = Map.of(
                 "pflegehaushaltId", m.pflegehaushaltId(),
-                "produktId", m.produktId(),
+                "produktId", g.produktId(),
                 "bestandMenge", g.menge(),
                 "mindestbestand", g.mindestbestand());
         try {
@@ -63,6 +69,7 @@ public class BestandResource {
                     "bestandId", g.bestandId(),
                     "businessKey", businessKey,
                     "bestandMenge", g.menge(),
+                    "ereignisGesendet", ereignisGesendet,
                     "prozessInstanzId", instanz == null ? "" : instanz)).build();
         } catch (IllegalStateException e) {
             // Der Bestand ist gespeichert; nur der Prozessstart ist fehlgeschlagen (z. B. Modell nicht deployt).
@@ -80,6 +87,17 @@ public class BestandResource {
                            @PathParam("produktId") String produktId) {
         return service.aktuell(pflegehaushaltId, produktId)
                 .orElseThrow(() -> new NotFoundException("Noch kein Bestand für " + pflegehaushaltId + ":" + produktId));
+    }
+
+    /** T2-37: Ereignis in die Queue für Esper; ein Fehler wird nur protokolliert. */
+    private boolean ereignisSenden(Meldung m, BestandService.Gespeichert g) {
+        try {
+            ereignisse.senden(m.pflegehaushaltId(), g.produktId(), g.menge(), g.zeitpunkt(), g.verbrauchProTag());
+            return true;
+        } catch (RuntimeException e) {
+            LOG.warnf("Bestandsereignis für Esper nicht gesendet: %s", e.getMessage());
+            return false;
+        }
     }
 
     private static boolean leer(String s) {

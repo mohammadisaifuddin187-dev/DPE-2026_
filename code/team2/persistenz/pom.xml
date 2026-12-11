@@ -28,6 +28,14 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+      <!-- Versionen für Camel und den ActiveMQ-Client (wie im Modul eventing) -->
+      <dependency>
+        <groupId>io.quarkus.platform</groupId>
+        <artifactId>quarkus-camel-bom</artifactId>
+        <version>${quarkus.platform.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -55,6 +63,11 @@
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-jdbc-mysql</artifactId>
+    </dependency>
+    <!-- T2-37: Bestandsereignisse per JMS in die ActiveMQ-Queue (bringt den ActiveMQ-Client mit, wie im Modul eventing) -->
+    <dependency>
+      <groupId>org.apache.camel.quarkus</groupId>
+      <artifactId>camel-quarkus-activemq</artifactId>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
