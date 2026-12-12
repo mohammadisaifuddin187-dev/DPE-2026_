@@ -39,7 +39,7 @@ public class EndzustandTest {
     d.deploy();
     assertEquals(6, engine.getRepositoryService().createProcessDefinitionQuery().count(), "6 Prozesse deployt");
     TestHttpConnector.runtime = rt;
-    assertEquals(2, engine.getRepositoryService().createDecisionDefinitionQuery().count(), "2 DMN deployt");
+    assertEquals(3, engine.getRepositoryService().createDecisionDefinitionQuery().count(), "3 DMN deployt (inkl. T2_Fristen, T2-34 Mohammed)");
   }
 
   @AfterAll void stoppen() { engine.close(); }

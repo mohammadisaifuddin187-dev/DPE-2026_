@@ -25,16 +25,30 @@ Erwartet:
 ## 2. CIB seven starten und Modelle deployen
 1. In `werkzeuge\start` auf **`cib_starten.cmd`** doppelklicken.
 2. Es öffnet sich ein zweites Fenster, in dem CIB seven läuft. **Dieses Fenster offen lassen.**
-3. Das Skript deployt alle 6 BPMN- und 2 DMN-Dateien aus `prozesse/team2` und startet eine Instanz mit Business Key `PH-0001:TP-M` über die Nachricht `PflegeApp_Bestandsmeldung_Team2`.
+3. Das Skript deployt alle 6 BPMN- und 3 DMN-Dateien aus `prozesse/team2` und startet eine Instanz mit Business Key `PH-0001:TP-M` über die Nachricht `PflegeApp_Bestandsmeldung_Team2`.
 4. Ergebnis: `cib_ergebnis.txt` auf dem Desktop.
 
-Erwartet: 6 Prozesse, 2 DMN und das Antwort-Skript deployt, Instanz gestartet. „Laufenden Vorgang prüfen“ ruft per HTTP-Konnektor den REST-Dienst `prozesslogik` (Port 8092) auf. Läuft der Dienst nicht, zeigt das Skript nach 3 Versuchen einen Incident an. Das ist dann richtig so. Weiter läuft die Instanz, wenn `code/team2/prozesslogik` läuft (braucht die Datenbank).
+Erwartet: 6 Prozesse, 3 DMN und das Antwort-Skript deployt, Instanz gestartet. „Laufenden Vorgang prüfen“ ruft per HTTP-Konnektor den REST-Dienst `prozesslogik` (Port 8092) auf. Läuft der Dienst nicht, zeigt das Skript nach 3 Versuchen einen Incident an. Das ist dann richtig so. Weiter läuft die Instanz, wenn `code/team2/prozesslogik` läuft (braucht die Datenbank).
 
 ## 3. Cockpit ansehen
 - Im Browser `http://localhost:8080` öffnen (CIB-seven-Fenster muss offen sein).
 - Anmelden mit `demo` / `demo` (Standard der lokalen Installation).
 - Cockpit → Prozesse → `T2_Materialversorgung`: Dort steht die wartende Instanz im Diagramm.
 - `invoice` und `ReviewInvoice` sind das Beispiel, das CIB seven mitbringt.
+
+## 4. Ganze Anwendung für die Demo starten (T2-33)
+
+> Verantwortlich: Mohammed
+
+Startet MySQL, ActiveMQ, CIB seven, alle fünf Module (`prozesslogik`, `benachrichtigung`, `persistenz`, `integration`, `eventing`) und deployt alle BPMN-, DMN- und JS-Dateien aus `prozesse/team2`.
+
+Voraussetzungen: Docker Desktop läuft, die Container `team2-mysql` und `activemq` gibt es schon, und der Werkzeug-Ordner enthält JDK, Maven und `cibseven-run`. Gesucht wird in `DPE_WERKZEUGE`, `Dokumente\DPE-Werkzeuge` und `Dokumente\Master\DPE\Werkzeuge`, alternativ mit `-Werkzeuge <Pfad>`.
+
+1. `team2.env.beispiel` nach `<Werkzeuge>\team2.env` kopieren und Passwörter eintragen. Die Datei kommt **nicht** ins Repo.
+   `ACTIVEMQ_USER` und `ACTIVEMQ_PASSWORD` müssen gesetzt sein: CIB seven liest sie für die Sendeschritte (HTTP-Konnektor an die ActiveMQ-REST-API). Das Skript lädt `team2.env`, **bevor** es CIB seven startet. Wer CIB seven von Hand startet, muss die beiden Variablen vorher selbst setzen, sonst antwortet ActiveMQ mit 401.
+2. Auf `team2_starten.cmd` doppelklicken oder `.\werkzeuge\start\team2_start.ps1` ausführen. Mit `-Bauen` werden alle Module vorher neu gebaut, fehlende Jars baut das Skript immer.
+3. Jede Komponente meldet sich mit `OK` oder `FEHLER`. Die Logs liegen in `<Werkzeuge>\logs`.
+4. Zum Stoppen: `.\werkzeuge\start\team2_stop.ps1`. Das Skript beendet nur die Team-2-Module, CIB seven und die beiden Container.
 
 ## Probleme
 | Problem | Lösung |

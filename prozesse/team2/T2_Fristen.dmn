@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Verantwortlich: Mohammed (T2-34 Fristen als DMN) -->
+<!-- Projekthandbuch 5.6: Fristen gehören in Entscheidungstabellen statt in den Code. Jede Regel nennt ihre Quelle oder ist als Projektannahme gekennzeichnet.
+     Aufruf im BPMN (Einbau: Saifudin): Regelaufgabe vor der Warteaufgabe mit camunda:decisionRef="Fristen", camunda:mapDecisionResult="singleEntry",
+     camunda:resultVariable="<z. B. fristVersand>" und Eingabe fristArt; am Grenz-Zeitereignis dann timeDuration = ${fristVersand}.
+     Nicht in der Tabelle: das Prüfintervall des Timer-Starts (R/P10D). Ein Start-Zeitereignis läuft vor jeder Instanz und kann keine DMN-Ergebnisse lesen. -->
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_T2_Fristen" name="Fristen" namespace="http://thi.de/dpe/team2" exporter="Team 2 Materialversorgung" exporterVersion="1.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.22.0">
+  <decision id="Fristen" name="Frist ermitteln" camunda:historyTimeToLive="P180D">
+    <decisionTable id="DT_Fristen" hitPolicy="UNIQUE">
+      <input id="Input_FristArt" label="Art der Frist" camunda:inputVariable="fristArt">
+        <inputExpression id="InputExpression_FristArt" typeRef="string">
+          <text>fristArt</text>
+        </inputExpression>
+        <inputValues id="InputValues_FristArt">
+          <text>"LIEFERANT_ANTWORT","KUNDENENTSCHEIDUNG","VERSAND","LIEFERBESTAETIGUNG","KLAERUNG"</text>
+        </inputValues>
+      </input>
+      <output id="Output_Dauer" label="Frist (ISO 8601)" name="fristDauer" typeRef="string" />
+      <output id="Output_Quelle" label="Quelle" name="fristQuelle" typeRef="string" />
+      <rule id="Rule_LieferantAntwort">
+        <description>T2_Bestellabwicklung, Grenzereignis B_Frist an „Bestellantwort empfangen“</description>
+        <inputEntry id="InputEntry_LieferantAntwort"><text>"LIEFERANT_ANTWORT"</text></inputEntry>
+        <outputEntry id="OutputEntry_LieferantAntwort_1"><text>"P1D"</text></outputEntry>
+        <outputEntry id="OutputEntry_LieferantAntwort_2"><text>"Projektannahme: Antwortfrist Lieferant 1 Tag, im Integrationskreis bestätigen"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Kundenentscheidung">
+        <description>T2_Kundenentscheidung, Grenzereignis B_Frist an „Kundenentscheidung empfangen“ (gemeinsamer Baustein für Team 1 und 3)</description>
+        <inputEntry id="InputEntry_Kundenentscheidung"><text>"KUNDENENTSCHEIDUNG"</text></inputEntry>
+        <outputEntry id="OutputEntry_Kundenentscheidung_1"><text>"P3D"</text></outputEntry>
+        <outputEntry id="OutputEntry_Kundenentscheidung_2"><text>"Projektannahme: Antwortfrist Pflegeperson 3 Tage, im Integrationskreis bestätigen"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Versand">
+        <description>T2_Lieferpruefung, Grenzereignis B_Versand an „Versandmeldung empfangen“</description>
+        <inputEntry id="InputEntry_Versand"><text>"VERSAND"</text></inputEntry>
+        <outputEntry id="OutputEntry_Versand_1"><text>"P5D"</text></outputEntry>
+        <outputEntry id="OutputEntry_Versand_2"><text>"Projektannahme: Versandfrist 5 Tage, im Integrationskreis bestätigen"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Lieferbestaetigung">
+        <description>T2_Lieferpruefung, Grenzereignis B_Bestaetigung an „Lieferbestätigung empfangen“</description>
+        <inputEntry id="InputEntry_Lieferbestaetigung"><text>"LIEFERBESTAETIGUNG"</text></inputEntry>
+        <outputEntry id="OutputEntry_Lieferbestaetigung_1"><text>"P3D"</text></outputEntry>
+        <outputEntry id="OutputEntry_Lieferbestaetigung_2"><text>"Projektannahme: Bestätigungsfrist 3 Tage, im Integrationskreis bestätigen"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Klaerung">
+        <description>T2_Lieferpruefung, Grenzereignis B_Klaerung an „Klärungsergebnis empfangen“ (Team 3)</description>
+        <inputEntry id="InputEntry_Klaerung"><text>"KLAERUNG"</text></inputEntry>
+        <outputEntry id="OutputEntry_Klaerung_1"><text>"P7D"</text></outputEntry>
+        <outputEntry id="OutputEntry_Klaerung_2"><text>"Projektannahme: Sicherheitsfrist Klärung 7 Tage, mit Team 3 abstimmen"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="DMNDiagram_Fristen">
+      <dmndi:DMNShape id="DMNShape_Fristen" dmnElementRef="Fristen">
+        <dc:Bounds height="80" width="180" x="160" y="100" />
+      </dmndi:DMNShape>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>
