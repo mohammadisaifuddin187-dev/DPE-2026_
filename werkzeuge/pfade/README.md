@@ -151,9 +151,9 @@ Bei P09/P10 erledigt das Skript im automatischen Lauf auch die Tasklist-Aufgabe 
 | Windows: komische Zeichen wie `←[1m` | Konsole ist zu alt. Windows Terminal benutzen oder `set NO_COLOR=1` |
 | Umlaute im Formular „Grenzfall prüfen“ kaputt („PrÃ¼fergebnis“) | Bekannt (generiertes Formular). Die Werte kommen trotzdem richtig an |
 
-## 6. Hinweise für Claude und andere KI-Assistenten
+## 6. Hinweise für die Weiterentwicklung
 
-Wer mit einem Assistenten am Repo arbeitet: Dieser Abschnitt ist für ihn geschrieben.
+Wer an `pfad.py` oder am Modell weiterarbeitet, bitte vorher lesen.
 
 - `pfad.py` ist ein **Test-Hilfsmittel, kein Produktivcode**. Es ersetzt per REST (`fetchAndLock`/`complete`, `POST /message`, `POST /condition`, Timer-Jobs ausführen) die Teile, die noch fehlen.
 - **Nur Python-Standardbibliothek.** Unter Windows läuft es mit dem portablen Embedded-Python, dort gibt es kein `pip`. Keine Zusatzpakete einbauen.
